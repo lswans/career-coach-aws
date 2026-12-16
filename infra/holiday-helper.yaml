@@ -32,12 +32,11 @@ Parameters:
     ConstraintDescription: Enter an email address you can read now.
   ImageUri:
     Type: String
-    # Publish the image first with .github/workflows/publish-image.yml, then pin its immutable digest.
-    Default: public.ecr.aws/e7p7k5g6/holiday-helper:2.0.0
+    # Pinned by digest so the image cannot change under a deployed workshop.
+    Default: public.ecr.aws/e7p7k5g6/holiday-helper@sha256:09748b6ddc4c05872308dbba1685d61a3d2f04ae000c95038f60f706e8023bd8
     Description: >-
-      The AWS Holiday Helper image on Amazon ECR Public, with a version tag or digest. Publish the
-      repository's v2.0.0 tag first, or replace this with the presenter's image URI. Anyone can
-      download it; no sign-in is needed. Changing it on a stack update stops and starts the same server.
+      The AWS Holiday Helper image on Amazon ECR Public, pinned by digest. For a new release,
+      publish a new tag and replace this with the new image URI and digest.
     AllowedPattern: "^public\\.ecr\\.aws/[a-z0-9][a-z0-9._/-]{0,250}(:[A-Za-z0-9._-]{1,128}|@sha256:[a-f0-9]{64})$"
     ConstraintDescription: >-
       An Amazon ECR Public image with a tag or digest, such as

@@ -31,7 +31,7 @@ cd career-coach-aws
 5. Enter:
    - **Stack name**: `holiday-helper`
    - **Your email**: an address you can open now
-   - **Image URI**: the presenter's image, or leave the default if the presenter published it
+   - **Image URI**: leave the default published image
    - **Bedrock model**: leave the default inference profile
    - **Tavily API key**: optional; leave empty to use keyless public search
 6. On the review page, accept that CloudFormation might create IAM resources, then submit.

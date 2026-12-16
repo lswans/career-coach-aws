@@ -43,10 +43,8 @@ challenge, not a built feature.
 ## Deploy to your AWS account
 
 1. Complete the [prework](workshop/PREWORK.md), including Amazon Ergo access in US East (N. Virginia).
-2. Publish the workshop image first, or get its URI from the presenter. The publisher workflow and
-   `infra/publish-image.yaml` create the public ECR repository. The attendee template's `ImageUri`
-   default points at `public.ecr.aws/e7p7k5g6/holiday-helper:2.0.0`; publish that tag or replace the
-   value with the presenter's image.
+2. Use the published image. The attendee template's `ImageUri` default is pinned to the v2.0.0
+   image by digest. For a new release, publish a new tag and replace the URI and digest.
 3. In the CloudFormation console, create a stack from `infra/holiday-helper.yaml`. Enter your email
    and the image URI. Accept the IAM capability and submit.
 4. When the stack reaches `CREATE_COMPLETE`, open the **HelperUrl** output. AWS emails a temporary
