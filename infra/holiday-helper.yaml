@@ -46,9 +46,10 @@ Parameters:
     Default: us.amazon.ergo-1.0
     Description: >-
       The Ergo US cross-Region inference profile. The base id amazon.ergo-1.0 cannot be called
-      directly. Use global.amazon.ergo-1.0 if requests may leave the US geography.
-    AllowedValues: [us.amazon.ergo-1.0, global.amazon.ergo-1.0]
-    ConstraintDescription: Choose the US or global Ergo inference profile.
+      directly. Use global.amazon.ergo-1.0 if requests may leave the US geography. If your account
+      has no Ergo quota, use another supported inference profile.
+    AllowedPattern: "^(us|global)\\.[a-z0-9.:-]+$"
+    ConstraintDescription: An inference profile id, such as us.amazon.ergo-1.0.
   InstanceType:
     Type: String
     Default: t4g.small
@@ -179,6 +180,18 @@ Resources:
       SubnetId: !Ref PrivateSubnet
       RouteTableId: !Ref PrivateRoutes
 
+  # CloudFront VPC origins cannot create endpoints in a subnet covered by account-level VPC
+  # Block Public Access. Exclude only the private subnet. It has no public IP assignment and its
+  # route table goes to NAT, so this does not give the server a public address.
+  VpcBlockPublicAccessExclusion:
+    Type: AWS::EC2::VPCBlockPublicAccessExclusion
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      InternetGatewayExclusionMode: allow-bidirectional
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-private-bpa-exclusion"
+
   HelperSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -287,9 +300,8 @@ Resources:
                 Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
                 Resource:
                   - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockModelId}"
-                  # Ergo is served through US or global cross-Region inference.
-                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.ergo-1.0"
-                  - !Sub "arn:${AWS::Partition}:bedrock:::foundation-model/amazon.ergo-1.0"
+                  # The inference profile can route to the selected foundation model in any US region.
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
               - Sid: UseThisStacksKnowledgeOnly
                 Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:PutItem]
@@ -373,7 +385,6 @@ Resources:
           private_ip=$(hostname -I | awk '{print $1}')
           cat > /etc/holiday-helper.env <<'ENV'
           COACH_AUTH=cognito
-          COACH_HOST=${!private_ip}
           COACH_COGNITO_POOL_ID=${UserPool}
           COACH_COGNITO_CLIENT_ID=${UserPoolClient}
           COACH_KNOWLEDGE=dynamodb
@@ -382,6 +393,7 @@ Resources:
           AWS_REGION=${AWS::Region}
           TAVILY_API_KEY=${TavilyApiKey}
           ENV
+          printf 'COACH_HOST=%s\n' "$private_ip" >> /etc/holiday-helper.env
 
           # The image that ran before this boot: the image file, or the quoted image in a unit file
           # from a template version that wrote the image straight into ExecStart.
@@ -428,6 +440,8 @@ Resources:
               fi
               sleep 5
             done
+            echo "--- holiday-helper container logs ---"
+            docker logs holiday-helper 2>&1 | tail -100
             return 1
           }
 
@@ -457,6 +471,7 @@ Resources:
   # ---------- The HTTPS link ----------
   HelperVpcOrigin:
     Type: AWS::CloudFront::VpcOrigin
+    DependsOn: [VpcBlockPublicAccessExclusion]
     Properties:
       VpcOriginEndpointConfig:
         Name: !Sub "${AWS::StackName}-helper"

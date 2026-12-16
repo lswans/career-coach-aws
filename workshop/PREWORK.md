@@ -35,7 +35,7 @@ If Ergo does not answer:
 | credentials or access denied | Check the IAM user's Bedrock permissions and retry in a supported Region. |
 | model identifier is invalid | Use the inference profile `us.amazon.ergo-1.0`, not the base id `amazon.ergo-1.0`. |
 | Operation not allowed or verification | Open an AWS Support case. Account verification can take time. |
-| throttling | Wait a few seconds, then retry. |
+| throttling or "Too many tokens" | Check **Service Quotas > Amazon Bedrock > Cross-region model inference tokens per minute for Amazon Ergo 1.0**. A value of 0 blocks every call; request an increase, or deploy with another model such as `us.anthropic.claude-haiku-5-5`. |
 
 ## 3. Check your email
 
