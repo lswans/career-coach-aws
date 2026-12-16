@@ -81,4 +81,4 @@ no workshop needs the image, because attendee stacks cannot start without it.
    images: open **Amazon ECR > Public repositories > holiday-helper**, select all images and delete
    them.
 2. Delete the publishing stack in CloudFormation in `us-east-1`.
-3. Remove the `PUBLISH_ROLE_ARN` variable from the GitHub repository's Actions settings.
+3. Remove the `HOLIDAY_HELPER_PUBLISH_ROLE_ARN` variable from the GitHub repository's Actions settings.

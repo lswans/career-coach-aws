@@ -62,7 +62,7 @@ One-time publishing setup:
 1. Deploy `infra/publish-image.yaml` in `us-east-1`. It creates the public ECR repository and the
    GitHub OIDC role. If the account already has the GitHub OIDC provider, set
    `CreateGitHubOidcProvider=false`.
-2. Save the `PublishRoleArn` output as the GitHub repository variable `PUBLISH_ROLE_ARN`.
+2. Save the `PublishRoleArn` output as the GitHub repository variable `HOLIDAY_HELPER_PUBLISH_ROLE_ARN`.
 3. Confirm the repository is public and that `main` contains the workshop code and docs.
 
 For each release:

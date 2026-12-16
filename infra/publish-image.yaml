@@ -106,7 +106,7 @@ Resources:
 
 Outputs:
   PublishRoleArn:
-    Description: Save as the GitHub repository variable PUBLISH_ROLE_ARN (Settings > Secrets and variables > Actions > Variables).
+    Description: Save as the GitHub repository variable HOLIDAY_HELPER_PUBLISH_ROLE_ARN (Settings > Secrets and variables > Actions > Variables).
     Value: !GetAtt PublishRole.Arn
   RepositoryArn:
     Value: !GetAtt HelperImageRepository.Arn
