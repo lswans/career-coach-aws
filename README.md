@@ -45,7 +45,7 @@ challenge, not a built feature.
 1. Complete the [prework](workshop/PREWORK.md), including Amazon Ergo access in US East (N. Virginia).
 2. Publish the workshop image first, or get its URI from the presenter. The publisher workflow and
    `infra/publish-image.yaml` create the public ECR repository. The attendee template's `ImageUri`
-   default points at `public.ecr.aws/e7p7k5g6/holiday-helper:1.0.0`; publish that tag or replace the
+   default points at `public.ecr.aws/e7p7k5g6/holiday-helper:2.0.0`; publish that tag or replace the
    value with the presenter's image.
 3. In the CloudFormation console, create a stack from `infra/holiday-helper.yaml`. Enter your email
    and the image URI. Accept the IAM capability and submit.
@@ -68,7 +68,7 @@ One-time publishing setup:
 For each release:
 
 1. Merge and test the release on `main`.
-2. Push a new `v*` tag, for example `v1.0.0`. The publish workflow runs the tests, builds the arm64
+2. Push a new `v*` tag, for example `v2.0.0`. The publish workflow runs the tests, builds the arm64
    image, and pushes it to ECR Public. It refuses to overwrite an existing tag.
 3. Copy the image URI and digest from the workflow summary. Set the `ImageUri` default in
    `infra/holiday-helper.yaml` to that exact URI, preferably pinned by digest. Commit and push the

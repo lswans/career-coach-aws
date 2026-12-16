@@ -1,5 +1,5 @@
 # Builds the AWS Holiday Helper image for linux/arm64 and publishes it to Amazon ECR Public.
-# Runs when a version tag is pushed: git tag v1.0.0 && git push origin v1.0.0
+# Runs when a version tag is pushed: git tag v2.0.0 && git push origin v2.0.0
 # Setup: deploy infra/publish-image.yaml once (us-east-1), then save its PublishRoleArn output
 # as the repository variable PUBLISH_ROLE_ARN.
 name: Publish Holiday Helper image
