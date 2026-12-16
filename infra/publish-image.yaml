@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Career Coach publisher (deploy once, in the maintainer's account, in us-east-1). Creates the
-  public Amazon ECR Public repository that attendees' stacks download the coach image from, and
+  AWS Holiday Helper publisher (deploy once, in the maintainer's account, in us-east-1). Creates the
+  public Amazon ECR Public repository that attendees' stacks download the helper image from, and
   a role that only this GitHub repository's version-tag builds can use to push to it.
   Attendees never deploy this stack.
 
@@ -28,7 +28,7 @@ Parameters:
     Default: "true"
   RepositoryName:
     Type: String
-    Default: career-coach
+    Default: holiday-helper
     AllowedPattern: "^[a-z0-9][a-z0-9._/-]{1,200}$"
 
 Rules:
@@ -42,16 +42,16 @@ Conditions:
   UseNameSubject: !Equals [!Ref GitHubSubjectPrefix, ""]
 
 Resources:
-  CoachImageRepository:
+  HelperImageRepository:
     Type: AWS::ECR::PublicRepository
     Properties:
       RepositoryName: !Ref RepositoryName
       RepositoryCatalogData:
         AboutText: >-
-          Career Coach workshop app: a FastAPI + Strands Agents backend with its React website,
-          using Claude on Amazon Bedrock and Amazon Bedrock AgentCore Memory.
+          AWS Holiday Helper workshop app: a FastAPI + Strands Agents backend with a React website,
+          using Amazon Ergo on Amazon Bedrock and a shared retailer knowledge store.
         UsageText: >-
-          Deployed by infra/career-coach.yaml from the workshop repository. Runs on linux/arm64.
+          Deployed by infra/holiday-helper.yaml from the workshop repository. Runs on linux/arm64.
         OperatingSystems: [Linux]
         Architectures: [ARM 64]
 
@@ -65,7 +65,7 @@ Resources:
   PublishRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Pushes Career Coach images to ECR Public from version-tag builds of one GitHub repository.
+      Description: Pushes Holiday Helper images to ECR Public from version-tag builds of one GitHub repository.
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -84,7 +84,7 @@ Resources:
                   - !Sub "repo:${GitHubRepository}:ref:refs/tags/v*"
                   - !Sub "${GitHubSubjectPrefix}:ref:refs/tags/v*"
       Policies:
-        - PolicyName: push-coach-image
+        - PolicyName: push-holiday-helper-image
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -102,11 +102,11 @@ Resources:
                   - ecr-public:UploadLayerPart
                   - ecr-public:CompleteLayerUpload
                   - ecr-public:PutImage
-                Resource: !GetAtt CoachImageRepository.Arn
+                Resource: !GetAtt HelperImageRepository.Arn
 
 Outputs:
   PublishRoleArn:
     Description: Save as the GitHub repository variable PUBLISH_ROLE_ARN (Settings > Secrets and variables > Actions > Variables).
     Value: !GetAtt PublishRole.Arn
   RepositoryArn:
-    Value: !GetAtt CoachImageRepository.Arn
+    Value: !GetAtt HelperImageRepository.Arn

@@ -1,11 +1,11 @@
-"""Sign-in for the hosted coach (COACH_AUTH=cognito, set by the CloudFormation stack).
+"""Sign-in for the hosted Holiday Helper (COACH_AUTH=cognito, set by the CloudFormation stack).
 
 Every user route needs a Cognito access token. The browser sends it in X-Coach-Auth as well as
 Authorization, because CloudFront does not pass the Authorization header to the origin on GET
-requests unless it is part of the cache key, and the coach's API is never cached.
+requests unless it is part of the cache key, and the helper's API is never cached.
 
 The user id comes from the token, never from the request: "u-" plus the Cognito sub (a UUID),
-which fits the API's user id rule and AgentCore's actor id rule.
+which fits the API's user id rule.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def bearer(headers: Any) -> str:
         value = (headers.get(name) or "").strip()
         if value.lower().startswith("bearer "):
             return value[7:].strip()
-    raise AuthError("Sign in to use your coach.")
+    raise AuthError("Sign in to use Holiday Helper.")
 
 
 def verify(token: str, settings: Settings, keys: KeySource) -> Caller:
@@ -59,6 +59,6 @@ def verify(token: str, settings: Settings, keys: KeySource) -> Caller:
     except jwt.PyJWTError as exc:
         raise AuthError("Your sign-in has expired. Sign in again.") from exc
     if claims.get("token_use") != "access" or claims.get("client_id") != settings.cognito_client_id:
-        raise AuthError("Sign in to use your coach.")
+        raise AuthError("Sign in to use Holiday Helper.")
     sub = str(claims["sub"]).lower()
     return Caller(user_id=f"u-{sub}"[:63], email=str(claims.get("username", "")))

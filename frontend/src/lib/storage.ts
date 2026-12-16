@@ -2,24 +2,17 @@ import { LS } from '../api/config';
 import type { WebSource } from '../api/types';
 
 export type StoredUser = { userId: string; name: string };
+export type ChatRole = 'user' | 'helper';
 
-export type ChatRole = 'user' | 'coach';
-// What happened to the profile during a turn. Only 'updated' may say the profile changed.
-export type ProfileStatus =
-  | { state: 'updated'; version: number }
-  | { state: 'failed'; message: string; retryable: boolean };
 export type ChatMessage = {
   id: string;
   role: ChatRole;
   text: string;
-  requestId?: string; // user messages: sent with the request and reused on retry, so the server dedupes
-  // inline annotations shown with the message
-  memoryNote?: string;
+  requestId?: string;
   tools?: string[];
   sources?: WebSource[];
-  unverified?: string[]; // offering names in the reply that no web result backs up
-  profileStatus?: ProfileStatus;
 };
+
 export type StoredChat = { sessionId: string; messages: ChatMessage[] };
 
 function readJson<T>(key: string): T | null {
@@ -33,8 +26,7 @@ function readJson<T>(key: string): T | null {
 
 export function loadUser(): StoredUser | null {
   const u = readJson<StoredUser>(LS.user);
-  if (u && typeof u.userId === 'string' && typeof u.name === 'string') return u;
-  return null;
+  return u && typeof u.userId === 'string' && typeof u.name === 'string' ? u : null;
 }
 
 export function saveUser(user: StoredUser): void {
@@ -54,15 +46,13 @@ export function saveChat(userId: string, chat: StoredChat): void {
 }
 
 export function newSessionId(): string {
-  const rand = Math.random().toString(36).slice(2, 10);
-  return `s-${rand}`;
+  return `s-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function randomMsgId(): string {
   return `m-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
 }
 
-/** An id for one chat request (matches the API's request_id pattern). */
 export function newRequestId(): string {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);

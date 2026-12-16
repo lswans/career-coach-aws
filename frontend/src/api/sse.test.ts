@@ -23,7 +23,7 @@ describe('SseParser', () => {
   });
 
   it('returns several events from one chunk, in order', () => {
-    const tool = { type: 'tool', name: 'get_profile_section' };
+    const tool = { type: 'tool', name: 'shop_for_r_maya', label: "Maya's shopper" };
     expect(new SseParser().push(sse(tool) + sse(delta) + sse(done))).toEqual([tool, delta, done]);
   });
 

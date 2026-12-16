@@ -14,11 +14,19 @@ export function Welcome({ onReady }: { onReady: (user: StoredUser) => void }) {
 
   return (
     <main className="app">
-      <section className="card" aria-labelledby="welcome-title">
-        <h2 id="welcome-title">Welcome</h2>
+      <section className="hero">
+        <span className="hero-flake" aria-hidden="true">❄</span>
+        <p className="eyebrow">AWS Holiday Helper</p>
+        <h2>Who are we shopping for today?</h2>
         <p className="muted">
-          Build a personal career coach from your own documents and goals. First, what should we
-          call you?
+          Add the people you know, what they like, and a few hints. A specialist agent shops for
+          each person while the orchestrator helps you compare ideas.
+        </p>
+      </section>
+      <section className="card" aria-labelledby="welcome-title">
+        <h3 id="welcome-title">Start on this laptop</h3>
+        <p className="muted">
+          This local copy has no sign-in. Use the same name next time to find your people again.
         </p>
         <form onSubmit={submit}>
           <div className="field">
@@ -33,12 +41,11 @@ export function Welcome({ onReady }: { onReady: (user: StoredUser) => void }) {
               aria-describedby="name-hint"
             />
             <p id="name-hint" className="counter">
-              Use the same name next time, on any device or site: it's how your coach finds you
-              again.
+              Your recipient list is stored on this backend.
             </p>
           </div>
           <button className="btn btn-primary" type="submit" disabled={!trimmed}>
-            Continue
+            Start shopping
           </button>
         </form>
       </section>

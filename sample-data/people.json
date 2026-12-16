@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Maya",
+    "likes": ["pottery", "tea", "reading"],
+    "brands": ["Fellow", "Threshold"],
+    "stores": ["Etsy", "Target"],
+    "hints": "She just moved into her first apartment and drinks tea every morning."
+  },
+  {
+    "name": "Alex",
+    "likes": ["climbing", "science fiction", "coffee"],
+    "brands": ["Black Diamond", "Orbitz"],
+    "stores": ["REI", "Amazon"],
+    "hints": "Training for a first outdoor climbing trip. No duplicate gear, please."
+  },
+  {
+    "name": "Nia",
+    "likes": ["gardening", "watercolor", "cooking"],
+    "brands": ["OXO", "Fiskars"],
+    "stores": ["Walmart", "Etsy"],
+    "hints": "Has a small balcony garden and likes practical gifts."
+  }
+]

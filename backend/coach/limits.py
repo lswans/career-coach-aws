@@ -1,4 +1,4 @@
-"""Per-user daily caps for the hosted coach, so a shared link can't run up a Bedrock bill.
+"""Per-user daily caps for the hosted Holiday Helper, so a shared link can't run up a Bedrock bill.
 
 Counts live in memory and reset at midnight UTC or when the service restarts, which is enough
 for a workshop-sized stack with one instance.
@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 
 def utc_today() -> date:
-    return datetime.now(timezone.utc).date()
+    return datetime.now(UTC).date()
 
 
 class DailyLimits:

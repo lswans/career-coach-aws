@@ -1,5 +1,5 @@
 /**
- * Incremental Server-Sent-Events parser for the chat and profile-build POST streams.
+ * Incremental Server-Sent-Events parser for the chat and gift-search POST streams.
  *
  * Events are `data: <json>` lines separated by a blank line. Chunks from the
  * network can split anywhere (mid-line, mid-event), so we buffer and only emit

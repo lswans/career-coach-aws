@@ -1,24 +1,24 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Career Coach workshop: one stack that runs the coach in your own AWS account. It creates a
-  sign-in (Amazon Cognito) for your email, a memory (Amazon Bedrock AgentCore Memory), a small
-  server (Amazon EC2, private, no public IP) that downloads and runs the coach, and an HTTPS link
-  (Amazon CloudFront). The coach uses Claude Haiku 5.5 on Amazon Bedrock. Delete the stack when
-  you're done: the NAT gateway and the server are billed by the hour. The server runs the coach's
-  public container image from Amazon ECR Public; nothing is built in your account.
+  AWS Holiday Helper workshop: one stack that runs the gift-shopping agents in your own AWS
+  account. It creates a sign-in (Amazon Cognito) for your email, a small shared knowledge table
+  (Amazon DynamoDB), a private server (Amazon EC2, no public IP) that downloads and runs the
+  helper, and an HTTPS link (Amazon CloudFront). The orchestrator uses Amazon Ergo 1.0 on
+  Amazon Bedrock and calls a Strands specialist agent for each person. Delete the stack when
+  you're done: the NAT gateway and the server are billed by the hour.
 
 Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label: { default: "You" }
         Parameters: [SignInEmail]
-      - Label: { default: "The coach" }
+      - Label: { default: "The helper" }
         Parameters: [ImageUri]
       - Label: { default: "Optional" }
         Parameters: [BedrockModelId, InstanceType, TavilyApiKey, ServerAmiId, LatestAmiId]
     ParameterLabels:
       SignInEmail: { default: "Your email (AWS sends your temporary password here)" }
-      ImageUri: { default: "Coach container image" }
+      ImageUri: { default: "Helper container image" }
       BedrockModelId: { default: "Bedrock model" }
       InstanceType: { default: "Server size" }
       TavilyApiKey: { default: "Tavily API key (optional web search key)" }
@@ -32,25 +32,24 @@ Parameters:
     ConstraintDescription: Enter an email address you can read now.
   ImageUri:
     Type: String
-    # Version 1.1.0, pinned by digest so the image can't change under a deployed workshop.
-    Default: public.ecr.aws/e7p7k5g6/career-coach@sha256:288850fdd88e5c67e896aa052f3c6ad00e9b383ecfe9b5744d9a8bd2d4699b2c
+    # Publish the image first with .github/workflows/publish-image.yml, then pin its immutable digest.
+    Default: public.ecr.aws/e7p7k5g6/holiday-helper:1.0.0
     Description: >-
-      The Career Coach image on Amazon ECR Public, with a version tag or digest. Leave it as it is.
-      Anyone can download it; no sign-in is needed. Changing it on a stack update stops and starts
-      the same server (about 2-3 minutes), which then runs the new image.
+      The AWS Holiday Helper image on Amazon ECR Public, with a version tag or digest. Publish the
+      repository's v1.0.0 tag first, or replace this with the presenter's image URI. Anyone can
+      download it; no sign-in is needed. Changing it on a stack update stops and starts the same server.
     AllowedPattern: "^public\\.ecr\\.aws/[a-z0-9][a-z0-9._/-]{0,250}(:[A-Za-z0-9._-]{1,128}|@sha256:[a-f0-9]{64})$"
     ConstraintDescription: >-
       An Amazon ECR Public image with a tag or digest, such as
-      public.ecr.aws/example/career-coach:1.0.0.
+      public.ecr.aws/example/holiday-helper:1.0.0.
   BedrockModelId:
     Type: String
-    Default: us.anthropic.claude-haiku-5-5
+    Default: us.amazon.ergo-1.0
     Description: >-
-      The US cross-region inference profile the coach calls. Leave it as it is unless Claude Haiku 5.5
-      didn't answer in the Bedrock playground. Then paste the id of a Claude model that did, such as
-      us.anthropic.claude-sonnet-4-6. The prework shows how to find the id.
-    AllowedPattern: "^us\\.[a-z0-9.:-]+$"
-    ConstraintDescription: A US cross-region inference profile id, such as us.anthropic.claude-haiku-5-5.
+      The Ergo US cross-Region inference profile. The base id amazon.ergo-1.0 cannot be called
+      directly. Use global.amazon.ergo-1.0 if requests may leave the US geography.
+    AllowedValues: [us.amazon.ergo-1.0, global.amazon.ergo-1.0]
+    ConstraintDescription: Choose the US or global Ergo inference profile.
   InstanceType:
     Type: String
     Default: t4g.small
@@ -181,10 +180,10 @@ Resources:
       SubnetId: !Ref PrivateSubnet
       RouteTableId: !Ref PrivateRoutes
 
-  CoachSecurityGroup:
+  HelperSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Career Coach server. Only CloudFront may reach it, on port 8000.
+      GroupDescription: AWS Holiday Helper server. Only CloudFront may reach it, on port 8000.
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - Description: CloudFront origin-facing addresses
@@ -193,7 +192,7 @@ Resources:
           ToPort: 8000
           SourcePrefixListId: !FindInMap [CloudFrontOriginFacing, !Ref AWS::Region, PrefixList]
       SecurityGroupEgress:
-        - Description: HTTPS out (Bedrock, AgentCore, Cognito keys, the container image, OS updates, web search)
+        - Description: HTTPS out (Bedrock, DynamoDB, Cognito keys, the container image, OS updates, web search)
           IpProtocol: tcp
           FromPort: 443
           ToPort: 443
@@ -210,9 +209,9 @@ Resources:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true  # no public sign-up: only the email given to this stack
         InviteMessageTemplate:
-          EmailSubject: Your Career Coach sign-in
+          EmailSubject: Your AWS Holiday Helper sign-in
           EmailMessage: >-
-            Your Career Coach is being set up. Sign in at the CoachUrl link in your
+            Your AWS Holiday Helper is being set up. Sign in at the HelperUrl link in your
             CloudFormation stack's Outputs tab with the email {username} and the temporary
             password {####}. You'll choose a new password the first time.
       Policies:
@@ -230,7 +229,7 @@ Resources:
     Type: AWS::Cognito::UserPoolClient
     Properties:
       UserPoolId: !Ref UserPool
-      ClientName: career-coach-web
+      ClientName: holiday-helper-web
       GenerateSecret: false  # a browser app can't keep a secret
       ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
@@ -249,26 +248,26 @@ Resources:
         - { Name: email, Value: !Ref SignInEmail }
         - { Name: email_verified, Value: "true" }
 
-  # ---------- The coach's long-term memory ----------
-  CoachMemory:
-    Type: AWS::BedrockAgentCore::Memory
+  # ---------- Shared knowledge: recipients, gift ideas and retailer adapters ----------
+  KnowledgeTable:
+    Type: AWS::DynamoDB::Table
     Properties:
-      Name: CareerCoachStack
-      Description: Career Coach profiles, progress notes and chat memory
-      EventExpiryDuration: 365
-      MemoryStrategies:
-        - SemanticMemoryStrategy:
-            Name: CareerFacts
-            NamespaceTemplates: ["/facts/{actorId}/"]
-        - UserPreferenceMemoryStrategy:
-            Name: CoachingPreferences
-            NamespaceTemplates: ["/preferences/{actorId}/"]
-        - SummaryMemoryStrategy:
-            Name: SessionSummaries
-            NamespaceTemplates: ["/summaries/{actorId}/{sessionId}/"]
+      TableName: !Sub "${AWS::StackName}-knowledge"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-knowledge"
 
   # ---------- The server ----------
-  CoachRole:
+  HelperRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
@@ -280,36 +279,29 @@ Resources:
       ManagedPolicyArns:
         - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"  # Session Manager, no SSH
       Policies:
-        - PolicyName: career-coach
+        - PolicyName: holiday-helper
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - Sid: CallClaude
+              - Sid: CallErgo
                 Effect: Allow
                 Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
                 Resource:
                   - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockModelId}"
-                  # A US inference profile can serve the request from any US region.
-                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
-              - Sid: FirstUseSubscribesThroughBedrock
+                  # Ergo is served through US or global cross-Region inference.
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.ergo-1.0"
+                  - !Sub "arn:${AWS::Partition}:bedrock:::foundation-model/amazon.ergo-1.0"
+              - Sid: UseThisStacksKnowledgeOnly
                 Effect: Allow
-                Action: [aws-marketplace:Subscribe, aws-marketplace:ViewSubscriptions]
-                Resource: "*"
-                Condition:
-                  StringEquals: { "aws:CalledViaLast": bedrock.amazonaws.com }
-              - Sid: UseThisStacksMemoryOnly
-                Effect: Allow
-                Action: bedrock-agentcore:*
-                Resource:
-                  - !GetAtt CoachMemory.MemoryArn
-                  - !Sub "${CoachMemory.MemoryArn}/*"
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt KnowledgeTable.Arn
 
-  CoachInstanceProfile:
+  HelperInstanceProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
-      Roles: [!Ref CoachRole]
+      Roles: [!Ref HelperRole]
 
-  CoachLaunchTemplate:
+  HelperLaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
       LaunchTemplateData:
@@ -320,7 +312,7 @@ Resources:
           - DeviceName: /dev/xvda
             Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
 
-  CoachInstance:
+  HelperInstance:
     Type: AWS::EC2::Instance
     DependsOn: [PrivateDefaultRoute, PrivateSubnetRoutes]  # the start-up script needs the internet
     CreationPolicy:
@@ -331,16 +323,16 @@ Resources:
       ImageId: !If [PinServerAmi, !Ref ServerAmiId, !Ref LatestAmiId]
       InstanceType: !Ref InstanceType
       SubnetId: !Ref PrivateSubnet
-      SecurityGroupIds: [!Ref CoachSecurityGroup]
-      IamInstanceProfile: !Ref CoachInstanceProfile
+      SecurityGroupIds: [!Ref HelperSecurityGroup]
+      IamInstanceProfile: !Ref HelperInstanceProfile
       LaunchTemplate:
-        LaunchTemplateId: !Ref CoachLaunchTemplate
-        Version: !GetAtt CoachLaunchTemplate.LatestVersionNumber
-      Tags: [{ Key: Name, Value: !Sub "${AWS::StackName}-coach" }]
+        LaunchTemplateId: !Ref HelperLaunchTemplate
+        Version: !GetAtt HelperLaunchTemplate.LatestVersionNumber
+      Tags: [{ Key: Name, Value: !Sub "${AWS::StackName}-helper" }]
       # User data runs on EVERY boot (the cloud-config part sets scripts-user to "always"; by default
       # it runs only on the first boot). ImageUri is in here, so changing it changes the user data,
       # and CloudFormation stops and starts this same server: the script runs again, pulls the new
-      # image and restarts the coach. The instance is never replaced (see ServerAmiId), so the
+      # image and restarts the helper. The instance is never replaced (see ServerAmiId), so the
       # CloudFront origin never moves. No Run Command or State Manager is involved.
       UserData:
         Fn::Base64: !Sub |
@@ -361,15 +353,15 @@ Resources:
           Content-Type: text/x-shellscript; charset="us-ascii"
           MIME-Version: 1.0
           Content-Transfer-Encoding: 7bit
-          Content-Disposition: attachment; filename="career-coach.sh"
+          Content-Disposition: attachment; filename="holiday-helper.sh"
 
           #!/bin/bash
-          # Starts the Career Coach container on every boot. Log: /var/log/career-coach-setup.log
+          # Starts the AWS Holiday Helper container on every boot. Log: /var/log/holiday-helper-setup.log
           set -uo pipefail
-          exec > >(tee -a /var/log/career-coach-setup.log) 2>&1
+          exec > >(tee -a /var/log/holiday-helper-setup.log) 2>&1
           echo "=== boot at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           # The stack only waits for a signal when it creates the server; later ones are ignored.
-          signal() { /opt/aws/bin/cfn-signal -e "$1" --stack '${AWS::StackName}' --resource CoachInstance --region '${AWS::Region}' || true; }
+          signal() { /opt/aws/bin/cfn-signal -e "$1" --stack '${AWS::StackName}' --resource HelperInstance --region '${AWS::Region}' || true; }
           image='${ImageUri}'
 
           if ! rpm -q docker aws-cfn-bootstrap > /dev/null 2>&1; then
@@ -379,12 +371,14 @@ Resources:
 
           # Written on every boot, so a changed model or search key also takes effect.
           umask 027
-          cat > /etc/career-coach.env <<'ENV'
+          private_ip=$(hostname -I | awk '{print $1}')
+          cat > /etc/holiday-helper.env <<'ENV'
           COACH_AUTH=cognito
+          COACH_HOST=${!private_ip}
           COACH_COGNITO_POOL_ID=${UserPool}
           COACH_COGNITO_CLIENT_ID=${UserPoolClient}
-          COACH_MEMORY=agentcore
-          COACH_AGENTCORE_MEMORY_ID=${CoachMemory.MemoryId}
+          COACH_KNOWLEDGE=dynamodb
+          COACH_KNOWLEDGE_TABLE=${KnowledgeTable}
           COACH_BEDROCK_MODEL=${BedrockModelId}
           AWS_REGION=${AWS::Region}
           TAVILY_API_KEY=${TavilyApiKey}
@@ -392,28 +386,28 @@ Resources:
 
           # The image that ran before this boot: the image file, or the quoted image in a unit file
           # from a template version that wrote the image straight into ExecStart.
-          previous=$(sed -n 's/^COACH_IMAGE=//p' /etc/career-coach.image 2>/dev/null || true)
+          previous=$(sed -n 's/^COACH_IMAGE=//p' /etc/holiday-helper.image 2>/dev/null || true)
           if [ -z "$previous" ]; then
-            previous=$(grep -o "'public\.ecr\.aws/[^']*'" /etc/systemd/system/career-coach.service 2>/dev/null | tr -d "'" | head -n 1 || true)
+            previous=$(grep -o "'public\.ecr\.aws/[^']*'" /etc/systemd/system/holiday-helper.service 2>/dev/null | tr -d "'" | head -n 1 || true)
           fi
           echo "Image before this boot: ${!previous:-none}. Image wanted: $image"
 
           # --network host keeps the instance role reachable: the metadata service allows one
           # network hop (IMDSv2, hop limit 1), and a bridged container would be a second hop.
           umask 022
-          cat > /etc/systemd/system/career-coach.service <<'UNIT'
+          cat > /etc/systemd/system/holiday-helper.service <<'UNIT'
           [Unit]
-          Description=Career Coach
+          Description=AWS Holiday Helper
           After=docker.service network-online.target
           Requires=docker.service
           Wants=network-online.target
-          ConditionPathExists=/etc/career-coach.image
+          ConditionPathExists=/etc/holiday-helper.image
 
           [Service]
-          EnvironmentFile=/etc/career-coach.image
-          ExecStartPre=-/usr/bin/docker rm -f career-coach
-          ExecStart=/usr/bin/docker run --rm --name career-coach --network host --env-file /etc/career-coach.env --cap-drop ALL --security-opt no-new-privileges ${!COACH_IMAGE}
-          ExecStop=/usr/bin/docker stop career-coach
+          EnvironmentFile=/etc/holiday-helper.image
+          ExecStartPre=-/usr/bin/docker rm -f holiday-helper
+          ExecStart=/usr/bin/docker run --rm --name holiday-helper --network host --env-file /etc/holiday-helper.env --cap-drop ALL --security-opt no-new-privileges ${!COACH_IMAGE}
+          ExecStop=/usr/bin/docker stop holiday-helper
           Restart=always
           RestartSec=5
 
@@ -423,14 +417,14 @@ Resources:
 
           # Run $1 and wait until the health check answers from that exact image.
           start() {
-            printf 'COACH_IMAGE=%s\n' "$1" > /etc/career-coach.image.new
-            mv /etc/career-coach.image.new /etc/career-coach.image
+            printf 'COACH_IMAGE=%s\n' "$1" > /etc/holiday-helper.image.new
+            mv /etc/holiday-helper.image.new /etc/holiday-helper.image
             systemctl daemon-reload
-            systemctl enable career-coach
-            systemctl restart career-coach
+            systemctl enable holiday-helper
+            systemctl restart holiday-helper
             for _ in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:8000/api/health > /dev/null &&
-                 [ "$(docker inspect career-coach --format '{{.Config.Image}}' 2>/dev/null)" = "$1" ]; then
+              if curl -fsS "http://$private_ip:8000/api/health" > /dev/null &&
+                 [ "$(docker inspect holiday-helper --format '{{.Config.Image}}' 2>/dev/null)" = "$1" ]; then
                 return 0
               fi
               sleep 5
@@ -443,7 +437,7 @@ Resources:
             echo "$1"
             if [ -n "$previous" ] && [ "$previous" != "$image" ]; then
               echo "Putting $previous back"
-              start "$previous" || echo "The previous image did not come back either. See: journalctl -u career-coach"
+              start "$previous" || echo "The previous image did not come back either. See: journalctl -u holiday-helper"
             fi
             signal 1
             exit 1
@@ -455,39 +449,39 @@ Resources:
             sleep 10
           done
           [ "$pulled" = yes ] || fall_back "Could not download $image"
-          start "$image" || fall_back "The coach did not answer on port 8000 with $image. See: journalctl -u career-coach"
-          echo "The coach is running $image"
+          start "$image" || fall_back "The helper did not answer on port 8000 with $image. See: journalctl -u holiday-helper"
+          echo "The helper is running $image"
           docker image prune -af > /dev/null || true  # keep the 20 GB disk from filling up
           signal 0
           --//--
 
   # ---------- The HTTPS link ----------
-  CoachVpcOrigin:
+  HelperVpcOrigin:
     Type: AWS::CloudFront::VpcOrigin
     Properties:
       VpcOriginEndpointConfig:
-        Name: !Sub "${AWS::StackName}-coach"
-        Arn: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${CoachInstance}"
+        Name: !Sub "${AWS::StackName}-helper"
+        Arn: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${HelperInstance}"
         HTTPPort: 8000
         OriginProtocolPolicy: http-only  # private connection inside AWS; viewers always use HTTPS
 
-  CoachDistribution:
+  HelperDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
-        Comment: !Sub "Career Coach (${AWS::StackName})"
+        Comment: !Sub "AWS Holiday Helper (${AWS::StackName})"
         Enabled: true
         HttpVersion: http2
         PriceClass: PriceClass_100
         Origins:
-          - Id: coach
-            DomainName: !GetAtt CoachInstance.PrivateDnsName
+          - Id: helper
+            DomainName: !GetAtt HelperInstance.PrivateDnsName
             VpcOriginConfig:
-              VpcOriginId: !GetAtt CoachVpcOrigin.Id
+              VpcOriginId: !GetAtt HelperVpcOrigin.Id
               OriginReadTimeout: 60  # chat and profile builds stream for up to ~20 s
               OriginKeepaliveTimeout: 5
         DefaultCacheBehavior:
-          TargetOriginId: coach
+          TargetOriginId: helper
           ViewerProtocolPolicy: redirect-to-https
           AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
           CachedMethods: [GET, HEAD]
@@ -498,16 +492,17 @@ Resources:
           CloudFrontDefaultCertificate: true
 
 Outputs:
-  CoachUrl:
+  HelperUrl:
     Description: Open this link and sign in with your email and the password AWS emailed you.
-    Value: !Sub "https://${CoachDistribution.DomainName}"
+    Value: !Sub "https://${HelperDistribution.DomainName}"
   SignInEmail:
     Value: !Ref SignInEmail
-  MemoryId:
-    Value: !GetAtt CoachMemory.MemoryId
+  KnowledgeTable:
+    Description: The shared recipient, gift idea and retailer-adapter knowledge store.
+    Value: !Ref KnowledgeTable
   ServerId:
-    Description: For troubleshooting with Session Manager (journalctl -u career-coach).
-    Value: !Ref CoachInstance
+    Description: For troubleshooting with Session Manager (journalctl -u holiday-helper).
+    Value: !Ref HelperInstance
   ServerAmi:
     Description: Enter this as the Server AMI parameter whenever you update the stack.
     Value: !If [PinServerAmi, !Ref ServerAmiId, !Ref LatestAmiId]

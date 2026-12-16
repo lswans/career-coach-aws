@@ -27,9 +27,9 @@ function shortHash(text: string): string {
 }
 
 /**
- * Turn a first name into the coach's user id. The same name always gives the same id,
+ * Turn a first name into the helper's user id. The same name always gives the same id,
  * so typing your name again (on the hosted site, or after clearing the browser) finds
- * your coach. Each attendee runs their own backend, so ids only need to be unique on
+ * your gift list. Each attendee runs their own backend, so ids only need to be unique on
  * one laptop.
  */
 export function makeUserId(name: string): string {

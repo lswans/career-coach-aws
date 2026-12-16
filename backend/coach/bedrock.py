@@ -1,16 +1,14 @@
-"""Amazon Bedrock: Claude Haiku 5.5 in your own AWS account, the coach's default model.
+"""Amazon Bedrock: Amazon Ergo 1.0 in your own AWS account, the helper's default model.
 
-Two quirks of Claude Haiku 5.5 shape the settings here (both seen live on 2026-10-07):
-- It rejects the temperature parameter ("`temperature` is deprecated for this model"), so no
-  call sends one. Every Claude model on Bedrock has sensible defaults.
-- It reasons before it answers, and those hidden tokens count against max_tokens: a 700-token
-  chat limit ran out on a 170-word reply. The limits in llm.BUDGETS are roomy; you pay only for
-  the tokens the model actually writes.
+Ergo always reasons before it answers, and those reasoning tokens count against the output limit.
+AWS recommends an output limit of at least 8,192 tokens, so every Bedrock budget uses that floor.
+No call sends temperature or a reasoning-effort override. Ergo uses a fixed reasoning effort and
+rejects a `none` setting.
 
-A brand-new AWS account needs two one-time things before Claude answers: Anthropic's use-case
-form, and a payment method on the paid plan (Claude is sold through AWS Marketplace). Bedrock may
-also hold a new account for a few days while AWS verifies it. explain() turns each of Bedrock's
-errors into the fix.
+The default is the US cross-Region inference profile `us.amazon.ergo-1.0`. The base model id
+`amazon.ergo-1.0` cannot be called directly. Ergo uses the existing AWS agreement rather than
+Anthropic's use-case form and AWS Marketplace subscription. explain() turns common Bedrock
+errors into fixes, including the older Claude setup errors for anyone who switches models.
 """
 
 from __future__ import annotations
@@ -24,6 +22,7 @@ from .config import DEFAULT_BEDROCK_MODEL, Settings
 
 PROFILE_PREFIX = re.compile(r"^(us|eu|apac|jp|au|ca|global|us-gov)\.")
 CLAUDE_ID = re.compile(r"anthropic\.claude-([a-z]+)-(\d+)-(\d+)")
+ERGO_ID = re.compile(r"amazon\.ergo-(\d+)\.(\d+)")
 CREDENTIAL_ERRORS = {
     "NoCredentialsError", "PartialCredentialsError", "CredentialRetrievalError", "NoAuthTokenError",
     "UnauthorizedSSOTokenError", "SSOTokenLoadError", "TokenRetrievalError",
@@ -44,8 +43,11 @@ _status: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
 
 def model_label(model_id: str) -> str:
-    """'us.anthropic.claude-haiku-5-5' -> 'Claude Haiku 5.5'. Any other id comes back without its region prefix."""
+    """'us.amazon.ergo-1.0' -> 'Ergo 1.0'. Unknown ids lose only their region prefix."""
     base = PROFILE_PREFIX.sub("", model_id)
+    ergo = ERGO_ID.match(base)
+    if ergo:
+        return f"Ergo {ergo[1]}.{ergo[2]}"
     match = CLAUDE_ID.match(base)
     return f"Claude {match[1].title()} {match[2]}.{match[3]}" if match else base
 
@@ -69,8 +71,10 @@ def build(settings: Settings, max_tokens: int) -> Any:
 
 
 def check(settings: Settings, client: Any = None) -> dict[str, Any]:
-    """Ask the model for one word. About 20 tokens, a ten-thousandth of a cent, and the only test that
-    proves this account can use the model: Bedrock enables a third-party model on its first call."""
+    """Ask the model for one word. This is the only check that proves the account can invoke it.
+
+    Ergo needs an output budget of at least 8,192 tokens because reasoning uses part of it.
+    """
     from botocore.exceptions import ClientError
 
     try:
@@ -80,7 +84,7 @@ def check(settings: Settings, client: Any = None) -> dict[str, Any]:
         client.converse(
             modelId=settings.bedrock_model_id,
             messages=[{"role": "user", "content": [{"text": "Reply with the single word OK."}]}],
-            inferenceConfig={"maxTokens": 16},
+            inferenceConfig={"maxTokens": 8192},
         )
     except Exception as exc:  # noqa: BLE001 - every failure becomes a fix-it message
         return {"reachable": isinstance(exc, ClientError), "model_ready": False, "detail": explain(exc, settings)}
@@ -142,6 +146,14 @@ def explain(exc: BaseException, settings: Settings) -> str:
         return (f"Bedrock in {settings.aws_region} has no model called {settings.bedrock_model_id}. The default "
                 f"({DEFAULT_BEDROCK_MODEL}) runs from US regions: set AWS_REGION=us-east-1 in backend/.env.")
     if code == "AccessDeniedException":
+        if model_label(settings.bedrock_model_id).startswith("Ergo"):
+            return (
+                f"This AWS account or user can't use {label} yet. Check bedrock:InvokeModel and "
+                "bedrock:InvokeModelWithResponseStream on us.amazon.ergo-1.0 and the Ergo foundation "
+                "model, and check that Ergo is available in this Region. Ergo does not need Anthropic's "
+                "use-case form or an AWS Marketplace subscription. To carry on without AWS, use the "
+                "free local model: COACH_PROVIDER=ollama."
+            )
         return (f"This AWS account or user can't use {label} yet. Check that your user may call Amazon Bedrock "
                 "(bedrock:InvokeModel), that the account is on the paid plan (the free plan blocks paid AWS "
                 f"Marketplace products such as Claude), and that {label} shows as available in the Bedrock "

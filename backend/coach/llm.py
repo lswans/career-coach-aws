@@ -1,6 +1,6 @@
 """Model factory. Every model call in the app goes through Strands, on one of two providers:
 
-- bedrock (default): Claude Haiku 5.5 on Amazon Bedrock, in your own AWS account. See bedrock.py.
+- bedrock (default): Amazon Ergo 1.0 on Amazon Bedrock, in your own AWS account. See bedrock.py.
 - ollama: a free open-source model on this computer, for when there's no AWS account.
 
 COACH_PROVIDER in backend/.env picks one; the rest of the app doesn't know which it got.
@@ -27,16 +27,16 @@ _THINKING_CACHE: dict[tuple[str, str], bool] = {}
 
 @dataclass(frozen=True)
 class Budget:
-    temperature: float  # Ollama only: Claude Haiku 5.5 rejects temperature, so Bedrock calls send none
+    temperature: float  # Ollama only: Bedrock calls send no temperature
     ollama_tokens: int
-    bedrock_tokens: int  # roomier: Haiku 5.5 spends output tokens on hidden reasoning first
+    bedrock_tokens: int  # Ergo needs at least 8,192 because reasoning uses part of this budget
 
 
 BUDGETS = {
     "synthesis": Budget(0.2, 2500, 8192),
-    "chat": Budget(0.6, 700, 4096),
-    "extract": Budget(0.0, 200, 2048),
-    "verify": Budget(0.0, 200, 2048),
+    "chat": Budget(0.6, 700, 8192),
+    "extract": Budget(0.0, 200, 8192),
+    "verify": Budget(0.0, 200, 8192),
 }
 
 
@@ -67,7 +67,7 @@ async def stream_structured(
     {"type": "output", "output": <validated model>}. Raises ValueError when the
     finished JSON doesn't fit the schema.
 
-    - Bedrock: Strands asks Claude to call a tool whose input schema is the Pydantic model, and
+    - Bedrock: Strands asks the model to call a tool whose input schema is the Pydantic model, and
       the tool input arrives as streamed JSON. Closing this generator (the user pressed Cancel)
       sets Strands' cancel signal, which closes the HTTP stream so Bedrock stops writing.
     - Ollama: the schema goes in as `format`, which constrains decoding to valid JSON. Strands'
@@ -133,14 +133,14 @@ def explain_model_error(exc: BaseException, settings: Settings) -> str:
 
 
 def model_name(model: Any, fallback: str) -> str:
-    """The model id a model object was built with (recorded on each profile)."""
+    """The model id a model object was built with (recorded on each gift search)."""
     try:
         return str(model.get_config().get("model_id") or fallback)
-    except Exception:
+    except Exception:  # noqa: BLE001 - an optional local-model lookup can fail
         return fallback
 
 
-model_label = bedrock.model_label  # display name: 'us.anthropic.claude-haiku-5-5' -> 'Claude Haiku 5.5'
+model_label = bedrock.model_label  # display name: 'us.amazon.ergo-1.0' -> 'Ergo 1.0'
 
 
 # ---- Ollama ----------------------------------------------------------------------------------
@@ -150,7 +150,7 @@ def installed_models(host: str) -> set[str] | None:
     """Names of the models pulled in Ollama, or None if Ollama is not reachable."""
     try:
         return {m.model for m in ollama.Client(host=host, timeout=3).list().models}
-    except Exception:
+    except Exception:  # noqa: BLE001 - an optional local-model lookup can fail
         return None
 
 
@@ -161,7 +161,7 @@ def full_name(model_id: str) -> str:
 def pick_model(requested: str, installed: set[str] | None) -> str:
     """'auto' takes the first preferred model that is pulled; any other value is used as given.
 
-    This lets an attendee pull only the small model and run the coach with no config edits.
+    This lets an attendee pull only the small model and run the helper with no config edits.
     """
     if requested != "auto":
         return requested
@@ -186,7 +186,7 @@ def supports_thinking(host: str, model_id: str) -> bool:
     if key not in _THINKING_CACHE:
         try:
             capabilities = ollama.Client(host=host, timeout=5).show(model_id).capabilities or []
-        except Exception:
+        except Exception:  # noqa: BLE001 - an optional local-model lookup can fail
             return False
         _THINKING_CACHE[key] = "thinking" in capabilities
     return _THINKING_CACHE[key]

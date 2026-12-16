@@ -3,7 +3,7 @@ import os
 from strands.models.bedrock import BedrockModel
 from strands.models.ollama import OllamaModel
 
-import coach.llm as llm
+from coach import llm
 from coach.config import Settings, get_settings, load_env_file
 from coach.envfile import read_env, write_env
 from coach.llm import build_model, model_name, ollama_status, pick_model
@@ -58,14 +58,14 @@ def test_model_name_reads_the_built_model_or_falls_back():
 
 
 def test_bedrock_models_send_no_temperature_and_leave_room_to_reason():
-    """Haiku 5.5 rejects temperature, and its hidden reasoning counts against max_tokens."""
+    """Ergo reasons within the output budget, so every Bedrock purpose gets at least 8,192 tokens."""
     model = build_model(Settings(), "chat")
     assert isinstance(model, BedrockModel)
     config = model.get_config()
-    assert config["model_id"] == "us.anthropic.claude-haiku-5-5"
-    assert "temperature" not in config and config["max_tokens"] == 4096
+    assert config["model_id"] == "us.amazon.ergo-1.0"
+    assert "temperature" not in config and config["max_tokens"] == 8192
     assert model.client.meta.region_name == "us-east-1"
-    assert build_model(Settings(), "synthesis").get_config()["max_tokens"] == 8192
+    assert build_model(Settings(), "extract").get_config()["max_tokens"] == 8192
 
 
 def test_ollama_models_keep_their_temperatures(monkeypatch):
@@ -78,32 +78,32 @@ def test_ollama_models_keep_their_temperatures(monkeypatch):
 
 def test_env_file_with_a_bom_still_loads(tmp_path, monkeypatch):
     env = tmp_path / ".env"
-    env.write_bytes("\ufeffCOACH_MODEL=qwen3:1.7b\nCOACH_MEMORY=local\n".encode("utf-8"))
+    env.write_bytes("\ufeffCOACH_MODEL=qwen3:1.7b\nCOACH_KNOWLEDGE=local\n".encode("utf-8"))
     monkeypatch.delenv("COACH_MODEL", raising=False)
     try:
         load_env_file(env)
         assert os.environ["COACH_MODEL"] == "qwen3:1.7b"
     finally:
         os.environ.pop("COACH_MODEL", None)
-        os.environ.pop("COACH_MEMORY", None)
+        os.environ.pop("COACH_KNOWLEDGE", None)
 
 
 def test_env_writer_merges_removes_and_never_writes_a_bom(tmp_path):
     env = tmp_path / ".env"
     write_env({"COACH_MODEL": "qwen3:1.7b", "AWS_REGION": "us-east-1"}, env)
-    write_env({"COACH_MODEL": None, "COACH_MEMORY": "agentcore"}, env)
-    assert read_env(env) == {"AWS_REGION": "us-east-1", "COACH_MEMORY": "agentcore"}
+    write_env({"COACH_MODEL": None, "COACH_KNOWLEDGE": "dynamodb"}, env)
+    assert read_env(env) == {"AWS_REGION": "us-east-1", "COACH_KNOWLEDGE": "dynamodb"}
     assert not env.read_bytes().startswith(b"\xef\xbb\xbf")
 
 
-def test_defaults_are_bedrock_haiku_and_auto_for_ollama(monkeypatch):
+def test_defaults_are_bedrock_ergo_and_auto_for_ollama(monkeypatch):
     monkeypatch.setattr("coach.config.load_env_file", lambda path=None: None)
-    for key in ("COACH_PROVIDER", "COACH_BEDROCK_MODEL", "COACH_MODEL", "COACH_MAX_DOC_CHARS"):
+    for key in ("COACH_PROVIDER", "COACH_BEDROCK_MODEL", "COACH_MODEL"):
         monkeypatch.delenv(key, raising=False)
     settings = get_settings()
-    assert (settings.provider, settings.active_model_id, settings.max_doc_chars) == (
-        "bedrock", "us.anthropic.claude-haiku-5-5", 40_000)
+    assert (settings.provider, settings.active_model_id, settings.knowledge_backend) == (
+        "bedrock", "us.amazon.ergo-1.0", "local")
     monkeypatch.setenv("COACH_PROVIDER", "ollama")
     monkeypatch.setenv("COACH_MODEL", "  ")
     settings = get_settings()
-    assert (settings.active_model_id, settings.max_doc_chars) == ("auto", 12_000)  # a laptop model reads less
+    assert settings.active_model_id == "auto"

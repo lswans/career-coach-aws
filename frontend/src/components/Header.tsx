@@ -3,24 +3,19 @@ import { getHealth } from '../api/client';
 import type { Health } from '../api/types';
 
 type Status = 'loading' | 'ok' | 'warn' | 'err';
-
 const POLL_MS = 20_000;
 
 export function Header({
-  onOpenSettings,
   onHealth,
-  refreshKey = 0,
+  onOpenPeople,
+  onStartOver,
 }: {
-  onOpenSettings: () => void;
   onHealth?: (h: Health | null) => void;
-  /** Change this number to re-check the API right away (for example after Settings changes). */
-  refreshKey?: number;
+  onOpenPeople?: () => void;
+  onStartOver?: () => void;
 }) {
   const [status, setStatus] = useState<Status>('loading');
   const [health, setHealth] = useState<Health | null>(null);
-
-  // Keep the latest callback in a ref so a new function from the parent
-  // does not restart the polling loop on every render.
   const onHealthRef = useRef(onHealth);
   useEffect(() => {
     onHealthRef.current = onHealth;
@@ -30,7 +25,6 @@ export function Header({
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
-
     async function poll() {
       try {
         const h = await getHealth(controller.signal);
@@ -47,23 +41,31 @@ export function Header({
         if (active) timer = setTimeout(poll, POLL_MS);
       }
     }
-
     void poll();
     return () => {
       active = false;
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [refreshKey]);
+  }, []);
 
   return (
     <header className="header">
       <div className="header-inner">
-        <h1 className="header-title">Career Coach</h1>
+        <h1 className="header-title">
+          <span aria-hidden="true">❄</span> AWS Holiday Helper
+        </h1>
         <HealthPill status={status} health={health} />
-        <button className="btn btn-sm" onClick={onOpenSettings}>
-          Settings
-        </button>
+        {onOpenPeople && (
+          <button className="btn btn-sm" onClick={onOpenPeople}>
+            People
+          </button>
+        )}
+        {onStartOver && (
+          <button className="btn btn-sm" onClick={onStartOver}>
+            Start over
+          </button>
+        )}
       </div>
     </header>
   );
@@ -84,20 +86,20 @@ function HealthPill({ status, health }: { status: Status; health: Health | null 
       </span>
     );
   }
-  const backend = health?.memory_backend === 'agentcore' ? 'AgentCore Memory' : 'Local memory';
+  const store = health?.knowledge_backend === 'dynamodb' ? 'DynamoDB knowledge' : 'Local knowledge';
   const model = health?.model ?? 'model';
   if (status === 'warn') {
     return (
       <span className="pill pill-warn" role="status">
         <span className="dot" />
-        {model} · {backend} · {health?.model_status.detail ?? 'model not ready'}
+        {model} · {store} · {health?.model_status.detail ?? 'model not ready'}
       </span>
     );
   }
   return (
     <span className="pill pill-ok" role="status">
       <span className="dot" />
-      {model} · {backend} · ready
+      {model} · {store} · ready
     </span>
   );
 }

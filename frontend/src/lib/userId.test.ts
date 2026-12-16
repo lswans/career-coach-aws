@@ -21,7 +21,7 @@ describe('makeUserId', () => {
     expect(makeUserId(name)).toMatch(USER_ID_RE);
   });
 
-  it('gives the same id for the same name, so typing it again finds your coach', () => {
+  it('gives the same id for the same name, so typing it again finds your gift list', () => {
     expect(makeUserId('Jordan')).toBe('jordan');
     expect(makeUserId('  jordan ')).toBe('jordan');
     expect(makeUserId('名前')).toBe(makeUserId('名前'));

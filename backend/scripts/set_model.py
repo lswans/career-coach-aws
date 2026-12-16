@@ -1,13 +1,12 @@
-"""Choose the coach's model, then check that it works. Writes backend/.env for you.
+"""Choose the Holiday Helper model, then check that it works. Writes backend/.env for you.
 
-    uv run python scripts/set_model.py bedrock              # default: Claude Haiku 5.5 on Amazon Bedrock
-    uv run python scripts/set_model.py bedrock <model-id>   # another Bedrock model, for example
-                                                            #   us.anthropic.claude-haiku-4-5-20251001-v1:0
+    uv run python scripts/set_model.py bedrock              # default: Amazon Ergo 1.0 on Bedrock
+    uv run python scripts/set_model.py bedrock <model-id>   # another inference profile, for example
+                                                            #   global.amazon.ergo-1.0
     uv run python scripts/set_model.py ollama               # free local model, no AWS account needed
     uv run python scripts/set_model.py ollama qwen3:1.7b    # a specific local model
 
-The Bedrock check sends Claude one word (about a ten-thousandth of a cent). The first call is
-also what switches the model on for a new AWS account. Restart the backend afterwards.
+The Bedrock check sends Ergo one word. Restart the backend afterwards.
 """
 
 from __future__ import annotations

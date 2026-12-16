@@ -1,4 +1,4 @@
-"""Web search, so the coach can check facts instead of trusting a small model's memory.
+"""Web search, so the helper can find products instead of trusting a small model's memory.
 
 - Default: ddgs, a free metasearch library that needs no account. It reads public search
   engines, so treat it as a workshop tool, not a production service.
@@ -9,7 +9,7 @@ What leaves the laptop: the search text only (a suggested next step, or a chat q
 plus your target role). Never your documents.
 
 A failed search never breaks a build or a chat. It raises SearchUnavailable, the caller
-carries on without results, and the coach stops trying for a minute, so a dead network
+carries on without results, and the helper stops trying for a minute, so a dead network
 costs one timeout instead of one per query.
 """
 

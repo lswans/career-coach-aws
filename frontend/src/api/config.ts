@@ -3,9 +3,9 @@
 export const DEFAULT_API_BASE = 'http://127.0.0.1:8000';
 
 export const LS = {
-  apiBase: 'career-coach:apiBase',
-  user: 'career-coach:user',
-  chat: (userId: string) => `career-coach:chat:${userId}`,
+  apiBase: 'holiday-helper:apiBase',
+  user: 'holiday-helper:user',
+  chat: (userId: string) => `holiday-helper:chat:${userId}`,
 } as const;
 
 export function getApiBase(): string {

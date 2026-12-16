@@ -30,22 +30,18 @@ case "$args" in
     s="$(next_status)"
     if [ "$s" = "GONE" ]; then echo "An error occurred (ValidationError): Stack with id x does not exist" >&2; exit 254; fi
     echo "$s" ;;
-  *"cloudformation"*"describe-stacks"*"Description"*) echo "${FAKE_DESC:-Career Coach workshop: one stack...}" ;;
+  *"cloudformation"*"describe-stacks"*"Description"*) echo "${FAKE_DESC:-AWS Holiday Helper workshop: one stack...}" ;;
   *"cloudformation"*"describe-stacks"*"Outputs"*) echo "https://d111111abcdef8.cloudfront.net" ;;
-  *"cloudformation"*"list-stack-resources"*"CoachMemory"*) echo "CareerCoachStack-abc123XYZ" ;;
-  *"cloudformation"*"list-stack-resources"*"DELETE_FAILED"*) printf 'CoachDistribution\tAWS::CloudFront::Distribution\tStill disabling\n' ;;
+  *"cloudformation"*"list-stack-resources"*"DELETE_FAILED"*) printf 'HelperDistribution\tAWS::CloudFront::Distribution\tStill disabling\n' ;;
   *"cloudformation"*"list-stack-resources"*"ResourceType"*) printf 'AWS::EC2::VPC\tAWS::EC2::Instance\tAWS::EC2::NatGateway\n' ;;
-  *"cloudformation"*"describe-stack-events"*) printf 'CoachDistribution\tDELETE_IN_PROGRESS\n' ;;
+  *"cloudformation"*"describe-stack-events"*) printf 'HelperDistribution\tDELETE_IN_PROGRESS\n' ;;
   *"cloudformation"*"delete-stack"*) : ;;
   *"ec2 describe-instances"*) echo "${FAKE_LEFT_INSTANCE:-}" ;;
   *"ec2 describe-nat-gateways"*) echo "${FAKE_LEFT_NAT:-}" ;;
   *"ec2 describe-addresses"*) echo "${FAKE_LEFT_EIP:-}" ;;
   *"cloudfront list-distributions"*) echo "${FAKE_LEFT_CF:-}" ;;
   *"cognito-idp list-user-pools"*) echo "${FAKE_LEFT_POOL:-}" ;;
-  *"bedrock-agentcore-control get-memory"*)
-    if [ -n "${FAKE_LEFT_MEMORY:-}" ]; then echo "ACTIVE"; else
-      echo "An error occurred (ResourceNotFoundException) when calling GetMemory" >&2; exit 254; fi ;;
-  *"bedrock-agentcore-control list-memories"*) echo "${FAKE_LEFT_MEMORY:-}" ;;
+  *"dynamodb list-tables"*) echo "${FAKE_LEFT_TABLE:-}" ;;
   *) echo "fake aws: unexpected call: $args" >&2; exit 99 ;;
 esac
 FAKE
@@ -77,8 +73,8 @@ expect() {  # expect <name> <condition description> <test result 0/1>
   fi
 }
 
-run happy 0 "career-coach" "CREATE_COMPLETE DELETE_IN_PROGRESS DELETE_IN_PROGRESS GONE"
-if [ "$DELETES" = 1 ] && grep -q "Stack deleted" <<< "$OUT" && grep -q "Memory (AgentCore): gone" <<< "$OUT"; then c=0; else c=1; fi
+run happy 0 "holiday-helper" "CREATE_COMPLETE DELETE_IN_PROGRESS DELETE_IN_PROGRESS GONE"
+if [ "$DELETES" = 1 ] && grep -q "Stack deleted" <<< "$OUT" && grep -q "Knowledge table (DynamoDB): gone" <<< "$OUT"; then c=0; else c=1; fi
 expect "deletes after the name is typed, waits, finds no leftovers" "deletes=$DELETES" "$c"
 
 run wrong-answer 1 "yes" "CREATE_COMPLETE"
@@ -93,15 +89,15 @@ run assume-yes 0 "" "UPDATE_COMPLETE GONE" --yes
 if [ "$DELETES" = 1 ]; then c=0; else c=1; fi
 expect "--yes skips the prompt" "deletes=$DELETES" "$c"
 
-ENV_EXTRA="FAKE_DESC=Some other team's production stack" run not-coach 1 "career-coach" "CREATE_COMPLETE"
-if [ "$DELETES" = 0 ] && grep -q "isn't a Career Coach stack" <<< "$OUT"; then c=0; else c=1; fi
-expect "refuses a stack that isn't a Career Coach stack" "deletes=$DELETES" "$c"
+ENV_EXTRA="FAKE_DESC=Some other team's production stack" run not-helper 1 "holiday-helper" "CREATE_COMPLETE"
+if [ "$DELETES" = 0 ] && grep -q "isn't an AWS Holiday Helper stack" <<< "$OUT"; then c=0; else c=1; fi
+expect "refuses a stack that isn't a Holiday Helper stack" "deletes=$DELETES" "$c"
 
-run retry-ok 0 "career-coach" "ROLLBACK_COMPLETE DELETE_IN_PROGRESS DELETE_FAILED DELETE_IN_PROGRESS GONE"
-if [ "$DELETES" = 2 ] && grep -q "CoachDistribution" <<< "$OUT"; then c=0; else c=1; fi
+run retry-ok 0 "holiday-helper" "ROLLBACK_COMPLETE DELETE_IN_PROGRESS DELETE_FAILED DELETE_IN_PROGRESS GONE"
+if [ "$DELETES" = 2 ] && grep -q "HelperDistribution" <<< "$OUT"; then c=0; else c=1; fi
 expect "retries once after DELETE_FAILED and shows what failed" "deletes=$DELETES" "$c"
 
-run retry-fails 2 "career-coach" "CREATE_COMPLETE DELETE_FAILED DELETE_FAILED"
+run retry-fails 2 "holiday-helper" "CREATE_COMPLETE DELETE_FAILED DELETE_FAILED"
 if [ "$DELETES" = 2 ] && grep -q "failed again" <<< "$OUT"; then c=0; else c=1; fi
 expect "gives up with exit 2 after the retry fails" "deletes=$DELETES" "$c"
 
@@ -117,7 +113,7 @@ run check-only 1 "" "CREATE_COMPLETE" --check
 if [ "$DELETES" = 0 ]; then c=0; else c=1; fi
 expect "--check never deletes" "deletes=$DELETES" "$c"
 
-run busy 1 "career-coach" "UPDATE_IN_PROGRESS"
+run busy 1 "holiday-helper" "UPDATE_IN_PROGRESS"
 if [ "$DELETES" = 0 ] && grep -q "busy" <<< "$OUT"; then c=0; else c=1; fi
 expect "a busy stack is left alone" "deletes=$DELETES" "$c"
 
@@ -129,9 +125,9 @@ run bad-name 1 "" "CREATE_COMPLETE" --stack "x';rm -rf ."
 if [ ! -s "$FAKE_DIR/calls.log" ]; then c=0; else c=1; fi
 expect "an unsafe stack name is rejected before any AWS call" "calls=$(wc -l < "$FAKE_DIR/calls.log")" "$c"
 
-ENV_EXTRA="FAKE_LEFT_MEMORY=1" run memory-left 3 "career-coach" "CREATE_COMPLETE GONE"
-if grep -q "Memory (AgentCore) still exists: CareerCoachStack-abc123XYZ" <<< "$OUT"; then c=0; else c=1; fi
-expect "reports a memory the delete left behind, by its id" "deletes=$DELETES" "$c"
+ENV_EXTRA="FAKE_LEFT_TABLE=holiday-helper-knowledge" run table-left 3 "holiday-helper" "CREATE_COMPLETE GONE"
+if grep -q "Knowledge table (DynamoDB) still exists: holiday-helper-knowledge" <<< "$OUT"; then c=0; else c=1; fi
+expect "reports a knowledge table the delete left behind" "deletes=$DELETES" "$c"
 
 echo ""
 echo "$PASS passed, $FAIL failed"

@@ -1,129 +1,139 @@
-"""Data shapes shared by the model, the memory layer and the HTTP API."""
+"""Data shapes shared by the knowledge store, the agents and the HTTP API."""
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import re
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-SkillCategory = Literal["technical", "tool", "domain", "soft"]
-Rating = Literal["high", "medium", "low"]
-Timeframe = Literal["this week", "this month", "this quarter", "this year"]
-NoteKind = Literal["win", "learning", "certification", "project", "setback"]
-
-
-class SkillAssessment(BaseModel):
-    name: str
-    category: SkillCategory
-    level: int = Field(description="1 = beginner, 3 = working proficiency, 5 = expert; judged from evidence")
-    relevance: Rating = Field(description="How much this skill matters for the stated career goals")
-    evidence: list[str] = Field(description="Short phrases from the documents that prove the skill")
+RECIPIENT_ID = re.compile(r"^r-[a-z0-9][a-z0-9-]{1,30}$")
+INTEGRATION_ID = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,99}$")
 
 
-class Weakness(BaseModel):
-    area: str
-    why_it_matters: str
-    severity: Rating
+def clean_list(values: list[str], *, item_chars: int = 60, limit: int = 12) -> list[str]:
+    """Trim, drop blanks and de-duplicate user-entered list values, preserving order."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for value in values:
+        item = " ".join(str(value).split())[:item_chars]
+        key = item.casefold()
+        if item and key not in seen:
+            seen.add(key)
+            out.append(item)
+        if len(out) == limit:
+            break
+    return out
 
 
-class Opportunity(BaseModel):
-    title: str
-    action: str = Field(description="A concrete next step the person can start soon")
-    timeframe: Timeframe
-    related_skills: list[str]
+class Recipient(BaseModel):
+    """One real person the signed-in user wants to shop for."""
 
+    id: str = Field(pattern=RECIPIENT_ID.pattern)
+    name: str = Field(min_length=1, max_length=80)
+    likes: list[str] = Field(default_factory=list, max_length=12)
+    brands: list[str] = Field(default_factory=list, max_length=12)
+    stores: list[str] = Field(default_factory=list, max_length=12)
+    hints: str = Field(default="", max_length=1200)
+    created_at: str = ""
+    updated_at: str = ""
 
-Verification = Literal["verified", "corrected", "unverified", "general", "unchecked"]
-
-
-class CheckedOpportunity(Opportunity):
-    """An opportunity after the web check (coach/verify.py). Stored, but never part of the model's schema,
-    so the grammar can't make the model invent URLs."""
-
-    verification: Verification = "unchecked"
-    source_title: str = ""
-    source_url: str = ""
-    original_title: str = ""  # what the model wrote, when the check corrected it
-
-
-# Bounds the model sees during constrained decoding. Python validation stays lenient
-# (synthesis.clean_draft clamps instead) so a small model never fails on an off-by-one.
-_ARRAY_BOUNDS = {
-    "skills": (2, 10),
-    "weaknesses": (1, 5),
-    "opportunities": (2, 5),
-    "evidence": (1, 3),
-    "related_skills": (1, 4),
-}
-_INT_BOUNDS = {"level": (1, 5), "goal_alignment": (0, 100)}
-
-
-def _bound_schema(node: Any) -> None:
-    if isinstance(node, dict):
-        for key, prop in (node.get("properties") or {}).items():
-            if key in _ARRAY_BOUNDS and prop.get("type") == "array":
-                prop["minItems"], prop["maxItems"] = _ARRAY_BOUNDS[key]
-            if key in _INT_BOUNDS and prop.get("type") == "integer":
-                prop["minimum"], prop["maximum"] = _INT_BOUNDS[key]
-        for child in node.values():
-            _bound_schema(child)
-    elif isinstance(node, list):
-        for child in node:
-            _bound_schema(child)
-
-
-class ProfileDraft(BaseModel):
-    """Exactly what the model must return: small and flat so a 2-4B model can fill it."""
-
-    headline: str
-    summary: str
-    target_role: str
-    goal_alignment: int = Field(description="0-100: how ready the person is for the goal today")
-    skills: list[SkillAssessment]
-    weaknesses: list[Weakness]
-    opportunities: list[Opportunity]
-
+    @field_validator("name")
     @classmethod
-    def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:  # type: ignore[override]
-        schema = super().model_json_schema(*args, **kwargs)
-        _bound_schema(schema)
-        return schema
+    def name_is_not_blank(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Name is required.")
+        return value
+
+    @field_validator("likes", "brands", "stores")
+    @classmethod
+    def clean_values(cls, values: list[str]) -> list[str]:
+        return clean_list(values)
+
+    @field_validator("hints")
+    @classmethod
+    def clean_hints(cls, value: str) -> str:
+        return value.strip()
 
 
-class SourceDoc(BaseModel):
-    name: str
-    kind: Literal["file", "text"]
-    chars: int
-    truncated: bool = False
+class RecipientInput(BaseModel):
+    """A recipient from the setup form. No id means a new person."""
+
+    id: str | None = None
+    name: str = Field(min_length=1, max_length=80)
+    likes: list[str] = Field(default_factory=list)
+    brands: list[str] = Field(default_factory=list)
+    stores: list[str] = Field(default_factory=list)
+    hints: str = Field(default="", max_length=1200)
 
 
-class CareerProfile(ProfileDraft):
-    opportunities: list[CheckedOpportunity]
-    user_id: str
-    version: int
-    created_at: str  # ISO 8601, UTC
-    goals: str
-    sources: list[SourceDoc]
-    model: str
-    # How this version was made. Defaults describe every profile saved before chat refreshes existed.
-    origin: Literal["intake", "refresh"] = "intake"
-    request_id: str = ""  # the chat request that produced a refresh, so a retry finds it instead of rebuilding
-    notes_used: int = 0  # progress notes the model read for this version
+class RecipientsPayload(BaseModel):
+    recipients: list[RecipientInput] = Field(max_length=5)
 
 
-# A client-made id for one chat message, reused when that message is retried.
-REQUEST_ID = r"^[A-Za-z0-9][A-Za-z0-9_-]{7,99}$"
+class Integration(BaseModel):
+    """A safe, declarative retailer adapter.
+
+    There is deliberately no code field. Agents can add search adapters, but they cannot add
+    executable Python or arbitrary HTTP requests to the running application.
+    """
+
+    id: str = Field(pattern=INTEGRATION_ID.pattern)
+    name: str = Field(min_length=1, max_length=60)
+    domains: list[str] = Field(min_length=1, max_length=5)
+    query_prefix: str = Field(min_length=1, max_length=120)
+    product_path_hints: list[str] = Field(default_factory=list, max_length=8)
+    skill: str = Field(min_length=1, max_length=300)
+    built_in: bool = False
+
+
+class GiftIdea(BaseModel):
+    """One product card. Every URL was returned by the retailer search tool."""
+
+    id: str
+    recipient_id: str
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(min_length=1, max_length=180)
+    url: str
+    retailer: str
+    source_title: str = ""
+    created_at: str
+
+
+class KnowledgeState(BaseModel):
+    """The small, shared knowledge base used by every agent in one deployment."""
+
+    recipients: list[Recipient] = Field(default_factory=list, max_length=5)
+    ideas: list[GiftIdea] = Field(default_factory=list, max_length=100)
+    integrations: list[Integration] = Field(default_factory=list, max_length=20)
+
+
+class GiftSuggestion(BaseModel):
+    source_index: int = Field(ge=0, le=99)
+    title: str = Field(default="", max_length=160)
+    description: str = Field(default="", max_length=300)
+
+
+class GiftExtraction(BaseModel):
+    ideas: list[GiftSuggestion] = Field(default_factory=list, max_length=6)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
-    request_id: str | None = Field(default=None, pattern=REQUEST_ID)
+    request_id: str | None = Field(default=None, pattern=REQUEST_ID.pattern)
 
 
-class ProgressNote(BaseModel):
-    kind: NoteKind
-    text: str
-    skill: str = ""
-    created_at: str
-    request_id: str = ""  # absent on notes saved before retries were deduplicated
+class IdeasRequest(BaseModel):
+    recipient_id: str | None = None
+
+
+def public_state(state: KnowledgeState) -> dict[str, Any]:
+    return {
+        "recipients": [r.model_dump(mode="json") for r in state.recipients],
+        "ideas": [i.model_dump(mode="json") for i in state.ideas],
+        "integrations": [i.model_dump(mode="json") for i in state.integrations],
+        "max_recipients": 5,
+    }

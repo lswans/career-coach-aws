@@ -1,6 +1,6 @@
-// Sign-in for the hosted coach (the CloudFormation stack). On a laptop there is no sign-in and
-// none of this runs. Talks to the Cognito user pool's public API directly with fetch, using the
-// app client's USER_PASSWORD_AUTH flow, so no AWS SDK is needed in the browser.
+// Sign-in for the hosted Holiday Helper (the CloudFormation stack). On a laptop there is no
+// sign-in and none of this runs. Talks to the Cognito user pool's public API directly with fetch,
+// using the app client's USER_PASSWORD_AUTH flow, so no AWS SDK is needed in the browser.
 
 export type AuthConfig = { region: string; clientId: string };
 
@@ -10,7 +10,7 @@ export type SignInResult =
   | { kind: 'signed-in' }
   | { kind: 'new-password'; session: string } // first sign-in with the emailed temporary password
 
-const KEY = 'career-coach:tokens';
+const KEY = 'holiday-helper:tokens';
 let config: AuthConfig | null = null;
 
 export function configureAuth(next: AuthConfig | null): void {
@@ -51,7 +51,7 @@ type CognitoReply = {
 };
 
 async function call(target: 'InitiateAuth' | 'RespondToAuthChallenge', body: object): Promise<CognitoReply> {
-  if (!config) throw new Error('Sign-in is not set up on this coach.');
+  if (!config) throw new Error('Sign-in is not set up on this Holiday Helper.');
   const res = await fetch(`https://cognito-idp.${config.region}.amazonaws.com/`, {
     method: 'POST',
     headers: {
@@ -69,7 +69,7 @@ async function call(target: 'InitiateAuth' | 'RespondToAuthChallenge', body: obj
 function friendly(data: CognitoReply): string {
   const type = (data.__type ?? '').split('#').pop();
   if (type === 'NotAuthorizedException') return 'That email and password don\u2019t match. Check the email AWS sent you.';
-  if (type === 'UserNotFoundException') return 'No account with that email on this coach.';
+  if (type === 'UserNotFoundException') return 'No account with that email on this Holiday Helper.';
   if (type === 'InvalidPasswordException') return data.message ?? 'That password doesn\u2019t meet the rules.';
   if (type === 'PasswordResetRequiredException') return 'Your password needs a reset. Ask the presenter for help.';
   if (type === 'TooManyRequestsException') return 'Too many tries. Wait a minute and try again.';
@@ -93,7 +93,7 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   if (data.ChallengeName === 'NEW_PASSWORD_REQUIRED' && data.Session) {
     return { kind: 'new-password', session: data.Session };
   }
-  if (!data.AuthenticationResult) throw new Error('Sign-in needs a step this coach does not support.');
+  if (!data.AuthenticationResult) throw new Error('Sign-in needs a step this Holiday Helper does not support.');
   save(email, data.AuthenticationResult);
   return { kind: 'signed-in' };
 }
@@ -128,7 +128,7 @@ export async function accessToken(): Promise<string | null> {
   }
 }
 
-/** Headers for an API call: the token in X-Coach-Auth, which CloudFront passes to the coach. */
+/** Headers for an API call: the token in X-Coach-Auth, which CloudFront passes to the helper. */
 export async function authHeaders(): Promise<Record<string, string>> {
   if (!authEnabled()) return {};
   const token = await accessToken();

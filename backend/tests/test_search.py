@@ -7,7 +7,14 @@ import pytest
 
 import coach.search as search_module
 from coach.config import Settings
-from coach.search import SearchResult, SearchUnavailable, WebSearch, ddgs_fetch, make_search, tavily_fetcher
+from coach.search import (
+    SearchResult,
+    SearchUnavailable,
+    WebSearch,
+    ddgs_fetch,
+    make_search,
+    tavily_fetcher,
+)
 
 
 class Clock:

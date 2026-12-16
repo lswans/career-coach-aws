@@ -1,337 +1,230 @@
-# Career Coach: attendee guide
+# AWS Holiday Helper: two-hour attendee guide
 
-Follow these steps in order. Each one is a single action, and each part ends with a "You should see" check so you
-know it worked before moving on. Everything happens in your browser: the AWS console and your coach's website.
+You deploy a gift-shopping agent into your own AWS account, add up to five real people, and use an
+orchestrator to find gifts for them. Everything runs in your browser except the initial repository
+clone and a short code tour.
 
-If you skipped the prework, stop and do it first. It sets up your AWS account and switches on Claude, which takes
-about 20 minutes, and a brand-new account can take longer than the session to approve.
+Terms used in the lab:
 
-A few terms as they come up:
+- **Model**: Amazon Ergo 1.0 on Amazon Bedrock. It writes text and chooses tools.
+- **Agent**: a model, a system prompt, and tools in a loop.
+- **Strands**: the open-source toolkit that runs the agent loop.
+- **Orchestrator**: the landing-page agent you chat with.
+- **Specialist**: an agent created for one person on your gift list.
+- **CloudFormation stack**: the AWS resources created and deleted together.
 
-- **Agent**: a program that uses an AI model to decide what to do, including calling tools.
-- **Model**: the AI that writes the text. Ours is Claude Haiku 5.5 from Anthropic, on Amazon Bedrock.
-- **CloudFormation stack**: a set of AWS resources created together from one template file, and deleted together.
-- **Strands**: the open-source toolkit that wires the model into an agent.
-- **Memory**: what the coach remembers about you. Short-term memory is the current chat. Long-term memory carries
-  facts across chats.
+## 0-10 min: clone and start the stack
 
-The workshop's code and template are in the GitHub repository
-[lswans/career-coach-aws](https://github.com/lswans/career-coach-aws).
-
----
-
-## Part 0: Check Claude still answers (2 min)
-
-### Step 1. Open the Bedrock playground
-
-Sign in to the [AWS console](https://console.aws.amazon.com) with the user from the prework, set the region in the
-top-right corner to **US East 2 (Ohio)**, and open **Amazon Bedrock**. Choose **Model catalog**, then
-**Claude Haiku 5.5** (or the Claude model whose id you saved in the prework), and open it in the playground.
-
-### Step 2. Say hi
-
-Type `hi` and run it.
-
-You should see a short reply. If you see an error, the table in step 2 of the prework says what to fix.
-
----
-
-## Part 1: Deploy your coach with one stack (5 min, then about 20 min of waiting)
-
-### Step 3. Download the template
-
-Open [infra/career-coach.yaml](https://github.com/lswans/career-coach-aws/blob/main/infra/career-coach.yaml), choose **Download raw file** (the download arrow), and save it.
-
-This one file describes everything the coach needs. You'll see each piece appear in Step 9.
-
-### Step 4. Start a new stack
-
-In the console, search for **CloudFormation** and open it. Check that the region is still **US East
-(N. Virginia)**. Choose **Create stack**, then **With new resources (standard)**.
-
-### Step 5. Upload the template
-
-Under **Specify template**, choose **Upload a template file**, choose the file from Step 3, and choose **Next**.
-
-### Step 6. Fill in the parameters
-
-- **Stack name**: `career-coach`
-- **Your email**: an address you can open now. AWS sends your temporary password there.
-- **Bedrock model** (under **Optional**): leave it as it is, unless Claude Haiku 5.5 didn't answer for you in the prework. In that case, replace it with the model id you saved, such as `us.anthropic.claude-sonnet-4-6`.
-- Leave everything else as it is, including **Coach container image**, and choose **Next**.
-
-### Step 7. Skip the options page
-
-Leave the **Configure stack options** page as it is and choose **Next**.
-
-### Step 8. Create the stack
-
-At the bottom of the review page, tick **I acknowledge that AWS CloudFormation might create IAM resources**, then
-choose **Submit**.
-
-The stack creates a role for the coach's server, which is why it asks. The role can call Claude, use this stack's
-memory, and nothing else in your account.
-
-You should see the stack with the status `CREATE_IN_PROGRESS`.
-
-### Step 9. Watch it build
-
-Open the **Events** tab and refresh it now and then. In about 20 minutes the stack creates:
-
-- a private network with a NAT gateway, so the server can reach AWS and the internet but nothing can reach it;
-- a sign-in for your email (**Amazon Cognito**) and an email with your temporary password;
-- the coach's long-term memory (**Amazon Bedrock AgentCore Memory**);
-- a small server (**Amazon EC2**) that downloads the coach's ready-made container and starts it;
-- an HTTPS link (**Amazon CloudFront**) that is the only way in to the server.
-
-Most of the wait is CloudFront starting up, which takes about 12 minutes on its own. The presenter walks through
-each piece while you wait.
-
-You should see the stack status turn to `CREATE_COMPLETE`. The email titled **Your Career Coach sign-in** usually
-arrives earlier, while the stack is still building: keep it, but wait for `CREATE_COMPLETE` before you use it. If
-the status turns to `ROLLBACK_IN_PROGRESS` instead, see Troubleshooting at the end.
-
----
-
-## Part 2: Sign in and build your profile (8 min)
-
-### Step 10. Open your coach
-
-Your coach's link is on the stack's **Outputs** tab, not in the email. In CloudFormation, select the
-`career-coach` stack, open the **Outputs** tab (next to **Events** and **Resources**), and choose the link in the
-**CoachUrl** row. It looks like `https://d1234abcd5678.cloudfront.net`. Bookmark it: it's the only address for your
-coach.
-
-You should see the Career Coach page with **Sign in to your coach**.
-
-### Step 11. Sign in
-
-Type your email and the temporary password from the email, and choose **Sign in**. The first time, the coach asks
-for a new password: at least 8 characters, with a number, an uppercase letter and a lowercase letter.
-
-You should see the first setup step, **Dump your docs**, and the header pill reads
-`Claude Haiku 5.5 · AgentCore Memory · ready`.
-
-### Step 12. Get the sample files
-
-Download these three files from the repository, the same way as Step 3:
-
-- [sample-data/jordan-resume.md](https://github.com/lswans/career-coach-aws/blob/main/sample-data/jordan-resume.md)
-- [sample-data/jordan-achievements.txt](https://github.com/lswans/career-coach-aws/blob/main/sample-data/jordan-achievements.txt)
-- [sample-data/jordan-goals.txt](https://github.com/lswans/career-coach-aws/blob/main/sample-data/jordan-goals.txt)
-
-They describe a fictional student named Jordan Rivera. You can use your own resume instead: Claude reads it on
-Amazon Bedrock in your own AWS account, and Anthropic has no access to what you send there
-([Bedrock data protection](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html)). The sample
-keeps your results close to what the presenter shows.
-
-### Step 13. Upload the sample resume
-
-In **Dump your docs**, upload `jordan-resume.md`.
-
-You should see the file listed as uploaded.
-
-### Step 14. Paste the achievements
-
-Open `jordan-achievements.txt`, copy its contents, and paste them into the Achievements box.
-
-### Step 15. Paste the goals
-
-Choose **Next: goals**, open `jordan-goals.txt`, copy it, and paste it into the goals box.
-
-The **Build my coach** button stays disabled until you have at least one document and at least 200 characters of
-goals. A counter shows how close you are.
-
-You should see the counter pass 200 and the **Build my coach** button become clickable.
-
-### Step 16. Build the coach
-
-Choose **Build my coach**.
-
-A checklist shows each step as it happens: reading your documents, Claude writing your profile (you can watch the
-skills it rates appear), checking the suggested next steps on the web, and saving. This takes about 15 to 30
-seconds.
-
-You should see the checklist fill in, then the dashboard appear.
-
-### Step 17. Read your profile
-
-On the dashboard, open the **Profile** tab.
-
-You should see skills rated 1 to 5 with evidence, a list of weaknesses, opportunities grouped by timeframe, and a
-goal alignment score from 0 to 100.
-
-AI models sometimes invent certifications that don't exist, so the coach searched the web for every next step that
-names a course or certification. Look for the note under each one: **Verified online** links to the real page,
-**Corrected** means it was renamed to the closest real one, and **Couldn't verify** means check it yourself. Steps
-about your own work, like deploying a project from your resume, need no check and show no note.
-
----
-
-## Part 3: Chat, and memory across sessions (8 min)
-
-### Step 18. Chat with the coach
-
-Open the **Coach** tab and ask it something, for example "What should I focus on this month?"
-
-You should see the reply stream in word by word. Ask about certifications, courses, jobs or events (for example
-"Which AWS certification should I take next?") and the coach searches the web first: the reply cites its
-**Web sources** by number.
-
-### Step 19. Report some progress
-
-Type a progress update, for example "I passed my AWS Cloud Practitioner exam!"
-
-The coach saves messages that report progress to your log.
-
-You should see a **Saved to your progress log** chip appear on that message.
-
-### Step 20. Tell it something, then start a new session
-
-Tell the coach something new about yourself, for example "I want a remote internship next summer, and my favorite
-programming language is Rust." Then choose **New session** to start a fresh chat.
-
-**New session** clears the current conversation, but long-term memory carries over.
-
-You should see an empty chat.
-
-### Step 21. Test recall
-
-Wait about two minutes, then ask: "What do you remember about me?"
-
-AgentCore Memory extracts facts and preferences from your chat in the background, which took one to two minutes in
-testing. After that, the coach recalls things from the earlier session.
-
-You should see the coach mention something you said before the new session, such as your exam or your favorite
-language.
-
----
-
-## Part 4: Bonus, insights and trends (5 min)
-
-### Step 22. Open the Insights tab
-
-On the dashboard, open the **Insights** tab.
-
-You should see stats, a skill knowledge graph (you to categories to skills), and a trends area.
-
-### Step 23. Update your profile
-
-Choose **Update my profile** (above the tabs). The coach doesn't keep copies of your files, so upload
-`jordan-resume.md` again, add a new achievement such as "Deployed my Flask API to AWS Lambda", then choose
-**Next: goals** and **Build my coach**. Your goals are already filled in.
-
-**Update my profile** creates version 2 of your profile, which is what makes trends appear.
-
-You should see the dashboard rebuild, now at version 2.
-
-### Step 24. See the trends
-
-Go back to the **Insights** tab.
-
-You should see trend lines comparing version 1 and version 2: alignment change, skill level changes, and any new
-skills.
-
----
-
-## Clean up (2 min, then about 10 min of waiting)
-
-Do this before you leave. The server and the NAT gateway are billed by the hour until the stack is gone.
-
-### Step 25. Delete the stack
-
-In CloudFormation, select the `career-coach` stack, choose **Delete**, and confirm.
-
-This removes everything the stack created: the server, the network, the HTTPS link, the sign-in, and the memory
-with everything the coach stored in it. CloudFront takes the longest to remove.
-
-You should see the stack disappear from the list (choose the refresh button now and then). If the status turns to
-`DELETE_FAILED`, choose **Retry delete**.
-
-You can also do this with the teardown script, which deletes the stack, retries once if needed, and then checks
-that nothing billable is left. Open AWS CloudShell (the `>_` icon at the top of the console) in the same region
-and run:
+### 1. Clone the workshop repository
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/lswans/career-coach-aws/main/infra/teardown.sh
-bash teardown.sh
+git clone https://github.com/lswans/career-coach-aws.git
+cd career-coach-aws
 ```
 
-Type `career-coach` when it asks.
+### 2. Start CloudFormation
 
-If you prefer the AWS CLI, you can delete the stack directly. Use the same account and the same region you
-deployed in. First check who you are signed in as:
+1. Sign in to the [AWS console](https://console.aws.amazon.com) as the user from the prework.
+2. Set the region to **US East (N. Virginia)**, `us-east-1`.
+3. Open **CloudFormation > Create stack > With new resources (standard)**.
+4. Choose **Upload a template file** and upload `infra/holiday-helper.yaml`.
+5. Enter:
+   - **Stack name**: `holiday-helper`
+   - **Your email**: an address you can open now
+   - **Image URI**: the presenter's image, or leave the default if the presenter published it
+   - **Bedrock model**: leave the default inference profile
+   - **Tavily API key**: optional; leave empty to use keyless public search
+6. On the review page, accept that CloudFormation might create IAM resources, then submit.
+
+The stack enters `CREATE_IN_PROGRESS`. Keep this tab open. It takes about 20 minutes, mostly
+CloudFront. Continue with the first discussion while it builds.
+
+## 10-25 min, STOP 1: models, knowledge bases and this app's store
+
+### What is the model doing?
+
+Ergo is not storing your recipients. It reads the current prompt, decides whether to call a tool,
+reads the tool result, and writes a reply. In this app the orchestrator chooses which specialist
+to call. A specialist chooses a retailer search and then describes the products the tool found.
+
+The model can still make mistakes. That is why product URLs do not come from model text. They come
+from search results that the application checked.
+
+### What is a Bedrock knowledge base?
+
+A Bedrock knowledge base is a managed retrieval layer over your source content. Source documents
+can live in S3. During ingestion, Bedrock chunks the text, calls an embeddings model, and stores
+the vectors in the vector store you chose. **S3 Vectors** is one of those choices. At query time,
+the service retrieves relevant chunks and gives them to a model or an agent.
+
+The knowledge base lives in the regional Amazon Bedrock service. Its source bucket and vector
+store are separate resources in your account.
+
+If you later need a KB, the console path is **Amazon Bedrock > Knowledge bases > Create >
+Knowledge base with vector store**. You choose an S3 data source, an embeddings model and a vector
+store, then sync the data source. **Do not create one for this lab.** It adds resources without
+improving this app's five small recipient profiles.
+
+### What does this app use instead?
+
+The app has a small exact knowledge store:
+
+- recipient facts, so Maya's agent does not read Alex's facts;
+- saved gift cards;
+- declarative retailer adapters.
+
+On a laptop it is a JSON file. In the hosted stack it is one DynamoDB table. There are at most five
+recipient records, so vector search would add cost and latency without adding useful retrieval.
+
+Retailer adapters are data, not generated code. An agent can register a new public store domain,
+but it cannot write Python or make an arbitrary HTTP request. It can only run a site-restricted
+public product search through the app's safe adapter.
+
+## 25-40 min: sign in and add your people
+
+### 3. Open the app
+
+When the stack shows `CREATE_COMPLETE`, open **Outputs > HelperUrl**. Check the email for the
+temporary password. Sign in and choose a new password.
+
+### 4. Add one to five people
+
+Choose **Add your first person**. For each real person, enter:
+
+- their name;
+- what they like, separated by commas;
+- brands they like;
+- stores they like;
+- hints, such as a new home, sizes, a hobby they want to try, or something they already own.
+
+Add another person if you like, then choose **Save and find gifts**. The app saves the list and
+runs one specialist agent for each person.
+
+For a fast start, `sample-data/people.json` in your clone has three fictional people you can copy
+into the form.
+
+You should see one card per person. Each product has a real retailer link and a description of 15
+words or fewer. If a card says no verified products were found, add a more specific interest or
+store and retry from that person's card.
+
+## 40-55 min: inspect the gift cards and the agent boundaries
+
+Open `backend/coach/agents.py` in your clone and find `recipient_prompt()`.
+
+Notice that each specialist prompt contains only one person's facts. Then find
+`build_orchestrator()`. It creates a specialist for each recipient and passes them to the
+orchestrator with `as_tool()`.
+
+Find `product_url_allowed()` and `extract_gift_ideas()`. The model cannot put an arbitrary URL on a
+card. The code only uses links it saw in search results, and only after checking HTTPS, retailer
+domain and product path.
+
+## 55-75 min, STOP 2: subagents and the orchestrator
+
+### What are subagents?
+
+A subagent is an agent used by another agent. It has its own prompt, model context and tools. It is
+not a separate deployment in this app. These specialists are ordinary Python objects created when
+a request starts.
+
+### How do Strands agents interact?
+
+Strands turns a specialist into a callable tool with `Agent.as_tool()`. The orchestrator's model
+sees a tool name such as `shop_for_r_maya`, chooses it, and passes a task. The specialist runs its
+own agent loop, calls its retailer tools, and returns its answer to the orchestrator. The
+orchestrator then writes the user-facing reply.
+
+### How does that work here?
+
+Ask the landing chat: **"Find a gift for Maya"**. The orchestrator calls Maya's specialist. Then ask
+about everyone. It calls each relevant specialist and combines the answers. The chips below the
+reply show which specialist ran.
+
+Each specialist's search results go into a shared run log. That log becomes the source list and
+the only allowed source for gift cards. The agents share product observations, not private
+recipient profiles.
+
+## 75-95 min: make the orchestrator do more
+
+Try these prompts:
+
+1. `Find something for Maya under $50 that fits her new apartment.`
+2. `Compare a practical gift for Alex with something handmade for Maya.`
+3. `I want to shop at a store that is not on your list. Can you add it?`
+
+For the third prompt, give the orchestrator a real public store name and domain. It can register a
+safe search adapter. It cannot add arbitrary code. This is the extension point for a new retailer
+integration.
+
+If keyless search is rate-limited, ask the presenter for a Tavily key. The stack can be updated with
+the key, or you can retry later.
+
+## 95-110 min: optional code challenges
+
+Choose one:
+
+1. Change `recipient_prompt()` so recommendations include a price range from the hints.
+2. Add a declarative retailer entry to `DEFAULT_INTEGRATIONS` and test its product path rule.
+3. Add a unit test proving that a specialist prompt contains only its own recipient's facts.
+
+Run the backend tests in `backend`:
 
 ```bash
-aws sts get-caller-identity
+uv sync
+uv run pytest
 ```
 
-Then delete the stack and wait for it to finish:
+Run the frontend tests in `frontend`:
 
 ```bash
-aws cloudformation delete-stack --stack-name career-coach --region us-east-1
-aws cloudformation wait stack-delete-complete --stack-name career-coach --region us-east-1
+npm install
+npm test
+npm run typecheck
 ```
 
-If you deployed in US East (Ohio) or US West (Oregon), replace `us-east-1` with `us-east-2` or `us-west-2` in both commands. The direct CLI method
-permanently deletes the stack and its data, and unlike the teardown script it does not retry a failed delete or
-check for leftover billable resources, so watch for a `DELETE_FAILED` status and handle it yourself.
+### Advanced challenge: restock notifications
 
-If either way gets stuck, the
-[teardown guide](https://github.com/lswans/career-coach-aws/blob/main/skills/teardown/SKILL.md) lists the usual
-causes and how to check for leftovers by hand.
+Restock notifications are deliberately not in the app. Build them as an extension.
 
----
+A complete design needs:
+
+- a scheduled worker that checks approved retailer APIs or feeds;
+- per-user subscriptions with explicit opt-in;
+- idempotent stock-change events;
+- backoff and rate-limit handling;
+- browser notifications through a service worker, or email through a verified sender;
+- tests using a fake stock feed, with no real retailer calls.
+
+Do not put retailer credentials in the browser and do not scrape sites that prohibit it.
+
+## 110-120 min: clean up
+
+Delete the stack before you leave. It removes the server, NAT gateway, CloudFront link, Cognito
+user pool and DynamoDB table with your recipient data. CloudFront takes the longest.
+
+In CloudFormation, select `holiday-helper`, choose **Delete**, and confirm. Wait for the stack to
+disappear.
+
+Or use the repository teardown script in CloudShell:
+
+```bash
+bash infra/teardown.sh --stack holiday-helper --region us-east-1
+```
 
 ## Troubleshooting
 
-When something goes wrong with the model, the coach says what to fix: under the header pill and in the error box.
-The message starts with the words in the first column.
-
-| Symptom | Fix |
+| Symptom | What to do |
 |---|---|
-| The stack won't start: "Deploy in US East (N. Virginia), US East (Ohio) or US West (Oregon)" | Switch the console region in the top-right corner and start again |
-| `ROLLBACK_IN_PROGRESS`, and the Events tab says the server "Failed to receive 1 resource signal" | The server couldn't download or start the coach. Check that **Coach container image** was left as it is, then delete the stack and create it again. If it fails a second time, ask the presenter |
-| `ROLLBACK_IN_PROGRESS` with an IAM or "not authorized" message | Your user needs administrator access (prework step 1) |
-| No email after the stack finished | Check the spam folder. If the email address was mistyped, delete the stack and create it again |
-| "That email and password don't match" | Copy the temporary password from the email exactly. It expires after 7 days |
-| "Your sign-in has expired" | Sign in again. A sign-in lasts until you close the browser tab, up to 7 days |
-| "Anthropic asks for a one-time use-case form" | In the Bedrock console, open **Model catalog**, choose **Claude Haiku 5.5** and submit the form (prework step 2) |
-| "Claude models are sold through AWS Marketplace, so your AWS account needs a payment method" | Add one in the Billing console under **Payment preferences**, wait a few minutes, and try again |
-| "This AWS account or user can't use Claude Haiku 5.5 yet" | Upgrade a free-plan account to the paid plan. If you just sent the use-case form, wait for AWS's email |
-| The coach shows a Claude error, but another Claude model answers in the playground | Get that model's id (prework, "If Claude Haiku 5.5 still won't answer"). In CloudFormation, select the stack, choose **Update**, then **Use existing template**. Set **Bedrock model** to the new id and **Server AMI** to the value in the **ServerAmi** row of the **Outputs** tab, leave everything else, and submit. The server restarts with the new model in about 3 minutes |
-| "Amazon Bedrock is still verifying this new AWS account" | Only AWS can finish this, so open a support case. Pair with a neighbour for today |
-| "Amazon Bedrock is busy right now" | Wait a few seconds and try again |
-| "You've used today's profile builds" or "chat messages" | The stack caps each person at 10 builds and 100 chat messages a day, to protect your bill |
-| Next steps all say "Not checked" | The free web search is rate-limited on busy networks. Wait a minute, or redeploy with a free Tavily key from tavily.com in the **Tavily API key** parameter |
-| The page says "API offline" | The server is restarting. Wait a minute and refresh |
+| Stack says "Deploy in US East..." | Switch the console to `us-east-1`, `us-east-2` or `us-west-2`. |
+| Server signal timed out | Check **Image URI**. The presenter must publish the image before the stack can start. |
+| No password email | Check spam, then verify the email parameter. |
+| Model access error | Revisit the prework. The app shows the specific Bedrock fix. |
+| No gift cards | Try more specific interests, check search status, or retry. Keyless search can be rate-limited. |
+| API offline | Wait a minute for the service to restart, then refresh. |
+| Daily limit reached | The hosted stack caps gift searches and chat messages per user per day. |
 
----
+## What you built
 
-## Glossary
-
-- **Agent**: a program that uses an AI model to decide what to do next, including which tools to call.
-- **Model**: the AI that generates text. Here it is Claude Haiku 5.5 from Anthropic.
-- **Amazon Bedrock**: the AWS service that runs AI models such as Claude in your AWS account, paid per use.
-- **AWS CloudFormation**: creates and deletes a set of AWS resources from one template file. The set is a stack.
-- **Amazon EC2**: virtual servers. Your coach runs on one, in a private subnet with no public address.
-- **Amazon CloudFront**: serves websites over HTTPS from locations around the world. Here it is the only way to
-  reach your server.
-- **Amazon Cognito**: sign-in for your apps. Here it holds one account: yours.
-- **Strands**: an open-source toolkit for building agents. It connects the model, the tools, and the chat loop.
-- **Memory**: what the coach retains about you.
-- **Short-term memory**: the messages in the current chat session.
-- **Long-term memory**: facts, preferences and progress that carry across sessions.
-- **AgentCore Memory**: an AWS memory service that stores chat events and extracts long-term facts for you.
-
----
-
-## What to build next
-
-1. **Read the template.** Open `infra/career-coach.yaml` and match each resource to what you saw in Step 9. The
-   comments say why each piece is there.
-2. **Change the coach.** Clone the repository, edit the prompts in `backend/coach/synthesis.py` or
-   `backend/coach/coach_agent.py`, and run it on your laptop as the README describes, or push your change to your
-   own fork and deploy the stack from it.
-3. **Add your own tool.** Give the coach a tool that looks up open job postings for the target role and compares
-   them against the profile's skills.
+You deployed an orchestrator and up to five recipient specialists. Exact recipient and adapter
+knowledge lives in DynamoDB. Product links come from checked public search results. No Bedrock
+knowledge base, vector store, Aurora cluster or AgentCore Memory is needed for this design.

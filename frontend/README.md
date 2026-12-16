@@ -1,25 +1,24 @@
-# Career Coach frontend
+# AWS Holiday Helper frontend
 
-React + Vite + TypeScript. It has no UI libraries, so the code stays readable. It talks to the local Career Coach API
-(`backend/`, default `http://127.0.0.1:8000`). The request and response shapes are in `../docs/API.md`.
+React + Vite + TypeScript, with no UI libraries so the code stays readable. It talks to the
+Holiday Helper FastAPI backend over JSON and server-sent events.
 
+```bash
+npm install
+npm run dev        # http://127.0.0.1:5173
+npm test           # Vitest
+npm run typecheck  # TypeScript
+npm run build      # production site in dist/
 ```
-npm install        # once
-npm run dev        # http://127.0.0.1:5173 (start the backend first)
-npm test           # unit and component tests; no backend needed
-npm run build      # type-check, then build static files into dist/ (what Amplify hosts)
-```
 
-To point the app at a different API, set `VITE_API_BASE_URL` (copy `.env.example` to `.env`) or use **Settings**
-in the app. The address entered in Settings wins and is saved in the browser.
+The backend serves `dist/` in the hosted container. Set `VITE_API_BASE_URL=same-origin` for that
+build; local development defaults to `http://127.0.0.1:8000`.
 
-Where things live:
+Main files:
 
-| Path | What |
-|---|---|
-| `src/App.tsx` | Which screen shows: Welcome, Setup wizard, Dashboard |
-| `src/views/` | The screens: `SetupWizard`, `Dashboard`, `ProfilePanel`, `CoachPanel`, `InsightsPanel`, `Settings` |
-| `src/api/` | `client.ts` (every API call), `sse.ts` (reads the streaming chat), `types.ts` (mirrors docs/API.md) |
-| `src/lib/layoutGraph.ts` | Positions the skill knowledge graph. A pure function, so it is easy to test |
-
-Needs Node.js 22 or newer for tests. `npm run dev` and `npm run build` work on Node 20.19+.
+- `src/App.tsx`: sign-in, local user, and page state
+- `src/views/SetupPeople.tsx`: up to five recipients and their likes, brands, stores and hints
+- `src/views/HolidayHelper.tsx`: landing hero, recipient cards and real product links
+- `src/components/Chat.tsx`: orchestrator chat with specialist tool events
+- `src/api/client.ts`: JSON and SSE client
+- `src/styles.css`: holiday-agnostic winter theme

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Career Coach teardown: deletes your career-coach CloudFormation stack, then checks that nothing
-# billable is left behind (the server, the NAT gateway and its address, the HTTPS link, the memory,
-# the sign-in).
+# AWS Holiday Helper teardown: deletes your holiday-helper CloudFormation stack, then checks that
+# nothing billable is left behind (the server, the NAT gateway and its address, the HTTPS link,
+# the knowledge table and the sign-in).
 #
 # Run it in AWS CloudShell (the >_ icon in the AWS console), or anywhere the AWS CLI is signed in.
 # It uses the credentials the AWS CLI already has. It never asks for, prints or stores keys.
 #
-#   bash teardown.sh                                   # stack "career-coach" in CloudShell's region
-#   bash teardown.sh --stack my-coach --region us-west-2
+#   bash teardown.sh                                   # stack "holiday-helper" in CloudShell's region
+#   bash teardown.sh --stack my-helper --region us-west-2
 #   bash teardown.sh --check                           # only look for leftovers; delete nothing
 #   bash teardown.sh --yes                             # skip the "type the stack name" prompt
 #
@@ -16,14 +16,14 @@
 # 4 still deleting when the wait ran out.
 set -euo pipefail
 
-STACK="career-coach"
+STACK="holiday-helper"
 REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
 ASSUME_YES=0
 CHECK_ONLY=0
 POLL_SECONDS="${TEARDOWN_POLL_SECONDS:-15}"
 MAX_WAIT_SECONDS="${TEARDOWN_MAX_WAIT_SECONDS:-3600}"
-# The stack's template description starts with this, which is how a Career Coach stack is recognized.
-STACK_MARKER="Career Coach workshop"
+# The stack's template description starts with this, which is how a Holiday Helper stack is recognized.
+STACK_MARKER="AWS Holiday Helper workshop"
 
 usage() {
   sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
@@ -84,15 +84,8 @@ stack_status() {
   return 1
 }
 
-# The physical id of one resource in the stack, or nothing.
-physical_id() {
-  cfn list-stack-resources --stack-name "$STACK" \
-    --query "StackResourceSummaries[?LogicalResourceId=='$1'].PhysicalResourceId | [0]" \
-    --output text 2> /dev/null | grep -v '^None$' || true
-}
-
-MEMORY_ID=""
 LEFTOVERS=0
+KNOWLEDGE_TABLE="$STACK-knowledge"
 
 # One leftover check: a label, then the AWS CLI arguments. Text output, one id per word.
 check() {
@@ -124,30 +117,11 @@ check_leftovers() {
   check "Elastic IP address" ec2 describe-addresses --region "$REGION" \
     --filters "$tag" --query 'Addresses[].AllocationId'
   check "HTTPS link (CloudFront distribution)" cloudfront list-distributions \
-    --query "DistributionList.Items[?Comment=='Career Coach ($STACK)'].Id"
+    --query "DistributionList.Items[?Comment=='AWS Holiday Helper ($STACK)'].Id"
   check "Sign-in (Cognito user pool)" cognito-idp list-user-pools --region "$REGION" --max-results 60 \
     --query "UserPools[?Name=='$STACK-users'].Id"
-  if [ -n "$MEMORY_ID" ]; then
-    # get-memory answers ResourceNotFoundException once the memory is deleted.
-    local out
-    if out="$(aws bedrock-agentcore-control get-memory --region "$REGION" --memory-id "$MEMORY_ID" \
-      --query 'memory.status' --output text 2> "$ERR_FILE")"; then
-      if [ "$out" = "DELETING" ]; then
-        say "  ok Memory (AgentCore): deleting"
-      else
-        say "  !  Memory (AgentCore) still exists: $MEMORY_ID ($out)"
-        LEFTOVERS=$((LEFTOVERS + 1))
-      fi
-    elif grep -q 'ResourceNotFound' "$ERR_FILE"; then
-      say "  ok Memory (AgentCore): gone"
-    else
-      say "  ?  Memory (AgentCore): couldn't check ($(head -n 1 "$ERR_FILE"))"
-    fi
-  else
-    # Without the stack we can't know its memory id; the template names every memory CareerCoachStack.
-    check "Memory (AgentCore) named CareerCoachStack" bedrock-agentcore-control list-memories --region "$REGION" \
-      --query "memories[?starts_with(id, 'CareerCoachStack-') && status!='DELETING'].id"
-  fi
+  check "Knowledge table (DynamoDB)" dynamodb list-tables --region "$REGION" \
+    --query "TableNames[?@=='$KNOWLEDGE_TABLE']"
   if [ "$LEFTOVERS" -gt 0 ]; then
     say ""
     say "$LEFTOVERS thing(s) above are still there and may keep billing. Delete them in the console,"
@@ -197,15 +171,14 @@ DESCRIPTION="$(cfn describe-stacks --stack-name "$STACK" --query 'Stacks[0].Desc
 case "$DESCRIPTION" in
   "$STACK_MARKER"*) ;;
   *)
-    say "\"$STACK\" isn't a Career Coach stack (its description doesn't start with \"$STACK_MARKER\")."
+    say "\"$STACK\" isn't an AWS Holiday Helper stack (its description doesn't start with \"$STACK_MARKER\")."
     say "Nothing was deleted. Pass the right name with --stack."
     exit 1
     ;;
 esac
 
-MEMORY_ID="$(physical_id CoachMemory)"
-COACH_URL="$(cfn describe-stacks --stack-name "$STACK" \
-  --query "Stacks[0].Outputs[?OutputKey=='CoachUrl'].OutputValue | [0]" --output text 2> /dev/null | grep -v '^None$' || true)"
+HELPER_URL="$(cfn describe-stacks --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='HelperUrl'].OutputValue | [0]" --output text 2> /dev/null | grep -v '^None$' || true)"
 
 if [ "$CHECK_ONLY" = 1 ]; then
   say "The stack still exists ($STATUS). --check deletes nothing."
@@ -221,7 +194,7 @@ case "$STATUS" in
     say "This deletes the stack and everything it created:"
     cfn list-stack-resources --stack-name "$STACK" --query 'StackResourceSummaries[].ResourceType' --output text \
       | tr '\t' '\n' | sort | uniq -c | sed 's/^/  /'
-    [ -n "$COACH_URL" ] && say "  The coach at $COACH_URL stops working, and everything it stored is erased."
+    [ -n "$HELPER_URL" ] && say "  The helper at $HELPER_URL stops working, and everything it stored is erased."
     if [ "$ASSUME_YES" != 1 ]; then
       say ""
       printf 'Type the stack name (%s) to delete it, or anything else to stop: ' "$STACK"

@@ -1,3 +1,3 @@
-"""Career Coach backend: Strands Agents + a local open-source model + pluggable memory."""
+"""AWS Holiday Helper backend: Strands Agents, retailer tools and a shared knowledge store."""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"

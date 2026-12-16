@@ -9,7 +9,7 @@ node_modules/
 dist/
 coverage/
 
-# Local data: resumes, profiles, chat history never get committed
+# Local data: recipient profiles and gift ideas never get committed
 backend/data/
 *.db
 
@@ -24,8 +24,6 @@ backend/data/
 # (They mention the presenter's AWS account and local paths.)
 docs/HANDOFF.md
 docs/specs/
-workshop/RUN-OF-SHOW.md
 workshop/BUILDER-CENTER-POST.md
 docs/screenshots/hosted-*
-docs/screenshots/agentcore-0*
 docs/screenshots/docker-*

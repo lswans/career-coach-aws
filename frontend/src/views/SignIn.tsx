@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { setNewPassword, signIn } from '../api/auth';
 
-// Hosted coach only. The CloudFormation stack creates one account for the email the attendee
-// entered, and AWS emails them a temporary password; the first sign-in asks for a new one.
+// Hosted Holiday Helper only. The CloudFormation stack creates one account for the email the
+// attendee entered, and AWS emails them a temporary password.
 export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,7 +34,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
   return (
     <main className="app">
       <section className="card" aria-labelledby="signin-title">
-        <h2 id="signin-title">{session ? 'Choose a new password' : 'Sign in to your coach'}</h2>
+        <h2 id="signin-title">{session ? 'Choose a new password' : 'Sign in to Holiday Helper'}</h2>
         <p className="muted">
           {session
             ? 'This is your first sign-in. Pick a password of at least 8 characters with a number, an uppercase letter and a lowercase letter.'
